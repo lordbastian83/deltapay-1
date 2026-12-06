@@ -10,7 +10,19 @@ const FILE_FOR = { registrations: 'admin.html' };
 const TYPES = {
   '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
   '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.ico': 'image/x-icon', '.webp': 'image/webp',
+  '.xml': 'application/xml; charset=utf-8', '.txt': 'text/plain; charset=utf-8',
 };
+
+// www.delta-bridge.io is not canonical: 301 to the same path and query on the bare domain (https). Any other host
+// (delta-bridge.io, app-deltabridge-www-uk.azurewebsites.net, localhost) is served normally. The port is ignored.
+const APEX = 'delta-bridge.io';
+function canonicalRedirect(host, url, fallbackPath) {
+  const h = String(host || '').trim().toLowerCase().replace(/:\d+$/, '').replace(/\.$/, '');
+  if (h !== 'www.' + APEX) return null;
+  let target = '/' + String(fallbackPath || '').replace(/^\/+/, '');
+  try { const u = new URL(url); target = '/' + u.pathname.replace(/^\/+/, '') + (u.search.length > 1 ? u.search : ''); } catch (e) { /* no request URL: use the route path */ }
+  return { status: 301, buffer: Buffer.alloc(0), headers: { Location: 'https://' + APEX + target, 'Cache-Control': 'public, max-age=3600' } };
+}
 
 // azure/public (made by npm run prepare-static) when deployed; the repo root when running from a checkout.
 function staticRoot(env = process.env) {
@@ -21,7 +33,9 @@ function staticRoot(env = process.env) {
 
 const text = (status, msg) => ({ status, buffer: Buffer.from(msg), headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' } });
 
-function serve(rawPath, method, root = staticRoot()) {
+function serve(rawPath, method, root = staticRoot(), opts = {}) {
+  const canon = canonicalRedirect(opts.host, opts.url, rawPath);
+  if (canon) return canon;
   let p;
   try { p = decodeURIComponent(String(rawPath || '')); } catch (e) { return text(400, 'Bad request'); }
   p = p.replace(/^\/+/, '');
@@ -37,7 +51,7 @@ function serve(rawPath, method, root = staticRoot()) {
   let file;
   if (p === '') file = 'index.html';
   else if (PAGES.has(p)) file = FILE_FOR[p] || p + '.html';
-  else if (/^[A-Za-z0-9_-]+\.(css|js|svg|ico)$/.test(p)) file = p;          // site.js, styles.css, favicon.svg ...
+  else if (/^[A-Za-z0-9_-]+\.(css|js|svg|ico|png|xml|txt)$/.test(p)) file = p; // site.js, styles.css, favicon.*, og-image.png, sitemap.xml, robots.txt
   else if (/^assets\/[A-Za-z0-9_.-]+\.(png|jpg|jpeg|svg|webp|ico)$/.test(p)) file = p;
   else return text(404, 'Not found');
 
@@ -52,4 +66,4 @@ function serve(rawPath, method, root = staticRoot()) {
   };
 }
 
-module.exports = { serve, staticRoot, PAGES };
+module.exports = { serve, staticRoot, canonicalRedirect, PAGES };
