@@ -4,7 +4,7 @@ A parallel Azure Functions project in `azure/`. The Vercel setup (`api/`, `verce
 the live site. Nothing here deploys by itself.
 
 ## Layout
-- `azure/` Azure Functions, Node 20, programming model v4 (`@azure/functions`). One Function App serves everything on one hostname.
+- `azure/` Azure Functions, programming model v4 (`@azure/functions`), Functions runtime v4. The Function App runs Node 22; the code and tests also work on Node 20. One Function App serves everything on one hostname.
   - `POST /api/save`, `/api/load`, `/api/upload`, `/api/admin`: same routes, JSON and error shapes as `api/*.js`, so the existing
     browser code (`register.js`, `admin.js`) works unchanged.
   - `POST /api/intake`: server-side CRM intake proxy (see below).
@@ -12,6 +12,15 @@ the live site. Nothing here deploys by itself.
     `vercel.json` (`/platform.html` and trailing slashes redirect). `/api/*` is reserved for the functions.
 - Storage is Azure Blob Storage with the same paths as before: `registrations/<id>.json` and `docs/<id>/<kind>.<ext>`.
 - `azure/scripts/prepare-static.js` copies the pages and assets into `azure/public` (git-ignored) at deploy time. No content changes.
+
+## Hosting
+The site runs on `app-deltabridge-www-uk` (Linux Function App, Node 22, Functions v4, UK South) in resource group
+`deltabridge-www-rg`, on a dedicated Linux **B1 App Service plan**, `asp-deltabridge-www-uk-b1`. Default host:
+`app-deltabridge-www-uk.azurewebsites.net`.
+
+It does not use Flex Consumption (the earlier `func-deltabridge-www-uk`). Reason: a custom domain on the bare
+`delta-bridge.io` needs an A record plus a managed certificate, and Flex Consumption cannot do that. A B1 App Service plan can,
+and the managed certificate for the apex domain is free.
 
 ## App setting names (set on the Function App; values are never in this repo)
 | Name | Needed | Notes |
@@ -45,7 +54,7 @@ Create a draft with `POST /api/save` (`{"data":{"email":"...","company":"..."}}`
 ## Deploy
 Manual only: Actions, "Deploy to Azure UK (manual)" (`workflow_dispatch`). It needs OIDC secrets
 (`AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID`) or the fallback `AZURE_FUNCTIONAPP_PUBLISH_PROFILE`, and an
-existing Function App (`func-deltabridge-www-uk` in `deltabridge-www-rg`). Creating those resources, setting the app settings
+existing Function App (`app-deltabridge-www-uk` in `deltabridge-www-rg`, on plan `asp-deltabridge-www-uk-b1`). Creating those resources, setting the app settings
 and secrets, and running the workflow are separate steps that each need Seb's approval.
 
 ## To check on the first preview
