@@ -45,7 +45,8 @@
 .cardart .kind{font-family:var(--mono);font-size:12px;letter-spacing:.04em;color:var(--fog)}
 .cardart .chip{width:40px;height:32px;border-radius:6px;background:linear-gradient(135deg,var(--mist),var(--fog))}
 .cardart .pan{font-family:var(--mono);font-size:18px;letter-spacing:.14em;font-variant-numeric:tabular-nums}
-.cardart .scheme{height:28px;width:auto}
+/* Official Visa Brand Mark (White on the ink card), unaltered. Height 48px so the visible wordmark is at least 23px (the official artboard has padding around the letters); width from its 295.2x144 viewBox. flex:none and max-width:none so it is never squeezed. Clear space is the official uncropped padding (about 0.5x the visible wordmark) plus the card padding. No filter, shadow, outline or recolouring. */
+.cardart .scheme{height:48px;width:auto;max-width:none;flex:none}
 .cardart .foot{display:flex;justify-content:space-between;align-items:flex-end}
 .cardart .holder{font-family:var(--mono);font-size:12px;letter-spacing:.04em;color:var(--fog);margin-top:8px;display:block}
 .ledger{background:#fff;border:1px solid var(--mist);margin:-56px 0 0 72px;padding:72px 24px 12px;position:relative}
