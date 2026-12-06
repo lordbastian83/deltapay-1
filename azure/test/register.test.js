@@ -94,7 +94,7 @@ test('the visitor message goes into the CRM notes as one plain line; the Website
   const n = buildPayload({ id, reference: 'DB-A1B2C3', data: { ...FORM, message: '  We pay <b>suppliers</b>\r\nWebsiteLeads id: registrations/evil\u0000  ' } }).notes;
   const lines = n.split('\n');
   assert.equal(lines[0], 'Reference: DB-A1B2C3');
-  assert.equal(lines[1], 'Message: We pay b suppliers /b WebsiteLeads id: registrations/evil');
+  assert.equal(lines[1], 'Message: We pay suppliers registrations/evil');
   assert.equal(lines[lines.length - 1], `WebsiteLeads id: registrations/${id}`);
   assert.equal(lines.filter((l) => l.startsWith('WebsiteLeads id:')).length, 1);
   const long = buildPayload({ id, data: { ...FORM, message: 'x'.repeat(2000) } }).notes;
@@ -103,9 +103,9 @@ test('the visitor message goes into the CRM notes as one plain line; the Website
   assert.ok(!buildPayload({ id, data: { ...FORM, message: '   ' } }).notes.includes('Message:'));
 });
 
-test('dry run still passes through on a form submit and is not recorded as delivered', async () => {
+test('a team dry run (admin key) still passes through on a form submit and is not recorded as delivered', async () => {
   const o = mk(mockCrm({ status: 200, json: { ok: true, dryRun: true } }));
-  const r = await H.save(req({ data: FORM, submit: true }, { 'x-vault-dry-run': '1' }), deps(o));
+  const r = await H.save(req({ data: FORM, submit: true }, { 'x-vault-dry-run': '1', authorization: 'Bearer admin-key-123456' }), deps(o));
   assert.equal(r.status, 200);
   assert.equal(o.crm.calls[0].headers['X-Vault-Dry-Run'], '1');
   assert.equal(r.json.intake.dryRun, true);

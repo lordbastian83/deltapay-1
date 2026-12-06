@@ -45,9 +45,11 @@ test('notes carry the WebsiteLeads id and website2 is empty', async () => {
   assert.equal(buildPayload(submitted({ data: { ...DATA, company: '' } })), null);
 });
 
-test('X-Vault-Dry-Run is passed through unchanged, and nothing is recorded', async () => {
+const ADMIN = { authorization: 'Bearer admin-key-123456' };
+
+test('X-Vault-Dry-Run with the admin key is sent to the CRM as "1", and nothing is recorded', async () => {
   const { crm, deps, storage } = await setup(submitted(), mockCrm({ status: 200, json: { ok: true, dryRun: true } }));
-  const r = await H.intake(req({ id: ID }, { 'x-vault-dry-run': '1' }), deps);
+  const r = await H.intake(req({ id: ID }, { 'x-vault-dry-run': 'anything', ...ADMIN }), deps);
   assert.equal(r.status, 200);
   assert.deepEqual(r.json, { ok: true, dryRun: true });
   assert.equal(crm.calls[0].headers['X-Vault-Dry-Run'], '1');
@@ -55,6 +57,18 @@ test('X-Vault-Dry-Run is passed through unchanged, and nothing is recorded', asy
   // no dry-run header means none is sent
   await H.intake(req({ id: ID }), deps);
   assert.equal(crm.calls[1].headers['X-Vault-Dry-Run'], undefined);
+});
+
+test('a public X-Vault-Dry-Run (no admin key, or a wrong one) is never passed to the CRM and the send is real', async () => {
+  for (const extra of [{}, { authorization: 'Bearer wrong-key-123456' }]) {
+    const { crm, deps, storage } = await setup();
+    const r = await H.intake(req({ id: ID }, { 'x-vault-dry-run': '1', ...extra }), deps);
+    assert.equal(r.status, 200);
+    assert.equal(crm.calls.length, 1);
+    assert.equal(crm.calls[0].headers['X-Vault-Dry-Run'], undefined);
+    assert.ok(!Object.keys(crm.calls[0].headers).some((k) => /dry/i.test(k)));
+    assert.equal((await storage.readJson(`registrations/${ID}.json`)).intake.ok, true, 'recorded as a real delivery');
+  }
 });
 
 test('missing or short key: CRM is not called, no secret in the error', async () => {
@@ -83,11 +97,13 @@ test('CRM statuses are forwarded sensibly; a bad key on our side is a 502', asyn
   }
 });
 
-test('intake needs a submitted registration unless it is a dry run', async () => {
+test('intake needs a submitted registration unless it is a dry run by the team', async () => {
   const { deps, crm } = await setup(submitted({ status: 'draft' }));
   assert.equal((await H.intake(req({ id: ID }), deps)).status, 409);
   assert.equal(crm.calls.length, 0);
-  assert.equal((await H.intake(req({ id: ID }, { 'x-vault-dry-run': '1' }), deps)).status, 200);
+  assert.equal((await H.intake(req({ id: ID }, { 'x-vault-dry-run': '1' }), deps)).status, 409, 'public dry run: refused');
+  assert.equal(crm.calls.length, 0);
+  assert.equal((await H.intake(req({ id: ID }, { 'x-vault-dry-run': '1', ...ADMIN }), deps)).status, 200);
   assert.equal((await H.intake(req({ id: 'nope' }), deps)).status, 400);
 });
 
@@ -158,7 +174,7 @@ test('save+submit without a key stores the registration and reports intake_not_c
 test('a dry-run save+submit does not mark the intake as delivered', async () => {
   const crm = mockCrm({ status: 200, json: { ok: true, dryRun: true } }); const storage = memStorage(); const deps = { storage, env: env(), fetch: crm.fetch };
   const a = await H.save(req({ data: DATA }), deps);
-  const b = await H.save(req({ id: a.json.id, data: DATA, submit: true }, { 'x-vault-dry-run': '1' }), deps);
+  const b = await H.save(req({ id: a.json.id, data: DATA, submit: true }, { 'x-vault-dry-run': '1', ...ADMIN }), deps);
   assert.equal(crm.calls[0].headers['X-Vault-Dry-Run'], '1');
   assert.equal(b.json.intake.dryRun, true);
   assert.equal((await storage.readJson(`registrations/${a.json.id}.json`)).intake, undefined);

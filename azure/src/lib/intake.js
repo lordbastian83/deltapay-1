@@ -3,36 +3,41 @@
 // returned, logged or put in a URL. No x-vm-forward-secret and no tenant field is sent.
 const { clientIp } = require('./core');
 const Phone = require('./phone');
+const IC = require('./input-clean');
 
 const DEFAULT_URL = 'https://crm.delta-bridge.io/api/onboard/dp/intake';
-const t = (v, n) => String(v == null ? '' : v).trim().slice(0, n);
-const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
-// One line of plain text: control characters and angle brackets dropped, whitespace collapsed. A visitor's message
-// therefore cannot add lines of its own (such as a second WebsiteLeads id line) to the notes.
-const oneLine = (v, n) => String(v == null ? '' : v).replace(/[\u0000-\u001f\u007f<>]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n);
+const COUNTRY_NAMES = Phone.COUNTRIES.map((c) => c.name);
+// One line of plain text: markup, control and invisible characters dropped, line breaks collapsed, and the words
+// "WebsiteLeads id" taken out. Every visitor value read from a stored record goes through it (older records were kept
+// as typed), so no value can add a line of its own to the notes, such as a second WebsiteLeads id line.
+const oneLine = (v, n) => IC.oneLine(IC.oneLine(v, 4000).replace(/websiteleads\s*id\s*:?/gi, ' '), n);
+const list = (v, max, n) => (Array.isArray(v) ? v : []).slice(0, max).map((x) => oneLine(x, n)).filter(Boolean);
 
 function notes(rec) {
   const d = rec.data || {};
-  const idLine = `WebsiteLeads id: registrations/${rec.id}`;
+  const idLine = `WebsiteLeads id: registrations/${String(rec.id || '').replace(/[^a-f0-9]/g, '')}`;
+  const pays = list(d.payCountries, 8, 40), currencies = list(d.currencies, 8, 10);
+  const sourceNote = oneLine(d.sourceNote, 160);
   const bits = [
-    rec.reference && `Reference: ${rec.reference}`,
+    oneLine(rec.reference, 20) && `Reference: ${oneLine(rec.reference, 20)}`,
     oneLine(d.message, 500) && `Message: ${oneLine(d.message, 500)}`,
-    d.licence && `Registration no: ${t(d.licence, 60)}`,
-    d.sector && `Sector: ${t(d.sector, 80)}`,
-    Array.isArray(d.payCountries) && d.payCountries.length && `Pays to: ${d.payCountries.slice(0, 8).map((x) => t(x, 40)).join(', ')}`,
-    Array.isArray(d.currencies) && d.currencies.length && `Currencies: ${d.currencies.slice(0, 8).map((x) => t(x, 10)).join(', ')}`,
-    d.typical && d.monthly && `Typical payment (USD): ${t(d.typical, 30)}`,
-    d.source && `Source of funds: ${t(d.source, 80)}${d.sourceNote ? ' - ' + t(d.sourceNote, 160) : ''}`,
+    oneLine(d.licence, 60) && `Registration no: ${oneLine(d.licence, 60)}`,
+    oneLine(d.sector, 80) && `Sector: ${oneLine(d.sector, 80)}`,
+    pays.length && `Pays to: ${pays.join(', ')}`,
+    currencies.length && `Currencies: ${currencies.join(', ')}`,
+    oneLine(d.typical, 30) && d.monthly && `Typical payment (USD): ${oneLine(d.typical, 30)}`,
+    oneLine(d.source, 80) && `Source of funds: ${oneLine(d.source, 80)}${sourceNote ? ' - ' + sourceNote : ''}`,
   ].filter(Boolean).join('\n');
   // The id line always survives the 1,000 character limit; extras are trimmed to fit.
   return (bits.slice(0, 1000 - idLine.length - 1) + '\n' + idLine).replace(/^\n/, '');
 }
 
 const isIndividual = (d) => d.ctype === 'individual';
+const emailOk = (v) => IC.emailOk(IC.oneLine(v, 254));
 
 // The company the CRM gets: the company name, or for an individual without one, the person's own name (the CRM's
 // start form asks for "company name, or your own name").
-const companyOf = (d) => t(d.company, 200) || (isIndividual(d) ? t(d.name, 200) : '');
+const companyOf = (d) => oneLine(d.company, 200) || (isIndividual(d) ? oneLine(d.name, 200) : '');
 
 // What stops a registration from being sent. Checked before anything is changed. Returns null when it can go, else
 // { error, fields }: error is 'email_required' when only the email is wrong, 'phone_invalid' when only the phone is,
@@ -40,29 +45,29 @@ const companyOf = (d) => t(d.company, 200) || (isIndividual(d) ? t(d.name, 200) 
 function check(d) {
   d = d || {};
   const fields = [];
-  if (!t(d.name, 200)) fields.push('name'); // asked at step 1 for everyone; for an individual it also stands in for the company
-  if (!EMAIL_RE.test(t(d.email, 200))) fields.push('email');
-  if (!isIndividual(d) && !t(d.company, 200)) fields.push('company');
+  if (!oneLine(d.name, 200)) fields.push('name'); // asked at step 1 for everyone; for an individual it also stands in for the company
+  if (!emailOk(d.email)) fields.push('email');
+  if (!isIndividual(d) && !oneLine(d.company, 200)) fields.push('company');
   if (!Phone.normalise(d.cc, d.dial, d.phone).ok) fields.push('phone');
   if (!fields.length) return null;
   const only = fields.length === 1 ? fields[0] : '';
   return { error: only === 'email' ? 'email_required' : only === 'phone' ? 'phone_invalid' : 'company_and_email_required', fields };
 }
 
-// The step 1 answers /register saves at Continue as a partial lead.
+// The step 1 answers /register saves at Continue as a partial lead, cleaned to plain text.
 const CONTACT_FIELDS = ['ctype', 'name', 'email', 'cc', 'dial', 'phone'];
-const contactOf = (d) => {
-  d = d || {};
-  return { ctype: isIndividual(d) ? 'individual' : 'company', name: t(d.name, 120), email: t(d.email, 160), cc: t(d.cc, 2).toUpperCase(), dial: t(d.dial, 6), phone: t(d.phone, 24) };
-};
+const contactOf = IC.contactOf;
+// Every answer the form has (step 2, Send), cleaned. Any other key is dropped; country, services and monthly must be
+// one of the form's own choices.
+const formOf = (d) => IC.formOf(d, COUNTRY_NAMES);
 
 // What stops a partial lead (step 1) from being stored: a name, a valid email and a valid phone. Same shape as check();
 // error is 'contact_required' when more than one is wrong.
 function checkContact(d) {
   d = d || {};
   const fields = [];
-  if (!t(d.name, 200)) fields.push('name');
-  if (!EMAIL_RE.test(t(d.email, 200))) fields.push('email');
+  if (!oneLine(d.name, 200)) fields.push('name');
+  if (!emailOk(d.email)) fields.push('email');
   if (!Phone.normalise(d.cc, d.dial, d.phone).ok) fields.push('phone');
   if (!fields.length) return null;
   const only = fields.length === 1 ? fields[0] : '';
@@ -72,25 +77,25 @@ function checkContact(d) {
 // "+44 7911 123456" from the stored cc, dial and phone, or '' if there is no usable number. Never doubles the dial code.
 function phoneOf(d) {
   const p = Phone.normalise(d.cc, d.dial, d.phone);
-  return p.ok ? t(p.display, 50) : '';
+  return p.ok ? oneLine(p.display, 50) : '';
 }
 
 // Maps a stored registration record to the CRM intake body. Returns null if the company (for an individual, the
 // name) or a valid email is missing.
 function buildPayload(rec) {
   const d = rec.data || {};
-  const company = companyOf(d), email = t(d.email, 200);
-  if (!company || !EMAIL_RE.test(email)) return null;
+  const company = companyOf(d), email = IC.oneLine(d.email, 200);
+  if (!company || !emailOk(email)) return null;
   return {
     ctype: isIndividual(d) ? 'individual' : 'corporate',
     company,
     email,
-    name: t(d.name, 200),
+    name: oneLine(d.name, 200),
     phone: phoneOf(d),
-    country: t(d.regCountry, 100),
-    website: t(d.website, 200),
-    services: (Array.isArray(d.services) ? d.services : []).slice(0, 8).map((s) => t(s, 80)).filter(Boolean),
-    volume: t(d.monthly || d.typical, 100),
+    country: oneLine(d.regCountry, 100),
+    website: IC.cleanWebsite(d.website, 200),
+    services: list(d.services, 8, 80),
+    volume: oneLine(d.monthly || d.typical, 100),
     notes: notes(rec),
     website2: '',
   };
@@ -99,7 +104,9 @@ function buildPayload(rec) {
 const keyOk = (env) => typeof env.DELTAPAY_INTAKE_KEY === 'string' && env.DELTAPAY_INTAKE_KEY.length >= 32;
 
 // Result: { ok, http, body, upstream? }.  http is what /api/intake answers with; body never holds secrets.
-async function forward(rec, { env, headers = {}, fetchImpl = fetch }) {
+// dryRun is decided by the caller (only the team, with the admin key, may ask for one). A visitor's X-Vault-Dry-Run
+// header is never passed on to the CRM.
+async function forward(rec, { env, headers = {}, fetchImpl = fetch, dryRun = false }) {
   if (!keyOk(env)) return { ok: false, http: 503, body: { error: 'intake_not_configured' } };
   const payload = buildPayload(rec);
   if (!payload) return { ok: false, http: 400, body: { error: 'company_and_email_required' } };
@@ -107,8 +114,7 @@ async function forward(rec, { env, headers = {}, fetchImpl = fetch }) {
   const h = { 'Content-Type': 'application/json', 'x-delta-intake-key': env.DELTAPAY_INTAKE_KEY };
   const ip = clientIp(headers);
   if (ip) h['x-delta-client-ip'] = ip;
-  const dry = headers['x-vault-dry-run'];
-  if (dry !== undefined) h['X-Vault-Dry-Run'] = dry; // passed through unchanged
+  if (dryRun === true) h['X-Vault-Dry-Run'] = '1';
 
   let r, j = {};
   try {
@@ -132,4 +138,4 @@ async function forward(rec, { env, headers = {}, fetchImpl = fetch }) {
   return { ok: false, http: 502, upstream: r.status, body: { error: 'intake_failed', upstream: r.status } };
 }
 
-module.exports = { buildPayload, check, checkContact, contactOf, CONTACT_FIELDS, phoneOf, forward, keyOk, DEFAULT_URL };
+module.exports = { buildPayload, check, checkContact, contactOf, formOf, CONTACT_FIELDS, COUNTRY_NAMES, phoneOf, forward, keyOk, DEFAULT_URL };
