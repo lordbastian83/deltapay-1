@@ -1,43 +1,67 @@
-/* /register: the short enquiry form. Light paper page under the site's white nav, above the usual ink footer.
-   One accent, Delta Blue, for the headline phrase, selected options, the send button and keyboard focus. Square corners like the rest of the site. */
+/* /register: a two-step lead form. Light paper page with its own minimal header (wordmark and WhatsApp, no site nav),
+   above the usual ink footer. One accent, Delta Blue: the headline phrase, the progress rule, selections, the primary
+   button and keyboard focus. Square corners like the rest of the site. Everything sits on a 4px grid. */
 .regpage{--rg-bg:var(--paper);--rg-card:var(--white);--rg-field:var(--white);--rg-line:var(--mist);--rg-edge:#C4C6CA;--rg-hover:var(--graphite);
-  --rg-text:var(--ink);--rg-soft:var(--slate);--rg-muted:var(--graphite);--rg-focus:#4F63FF;--rg-halo:rgba(37,64,255,.28);--rg-bad:#B42318;--rg-ease:cubic-bezier(.2,.7,.2,1)}
+  --rg-text:var(--ink);--rg-soft:var(--slate);--rg-muted:var(--graphite);--rg-focus:#4F63FF;--rg-halo:rgba(37,64,255,.28);--rg-bad:#B42318;--rg-ok:var(--pos);
+  --rg-ease:cubic-bezier(.2,.7,.2,1);background:var(--rg-bg)}
+
+/* minimal header: wordmark home, and a way to talk instead */
+.rg-top{background:var(--white);border-bottom:1px solid var(--mist)}
+.rg-top .wrap{display:flex;align-items:center;justify-content:space-between;gap:24px;min-height:72px}
+.rg-top .logo svg{height:22px}
+.rg-talk{font-size:15px;color:var(--graphite);text-align:right}
+.rg-talk a{color:var(--ink);text-decoration:underline;text-underline-offset:3px;text-decoration-color:var(--rg-edge);white-space:nowrap;transition:color .15s var(--rg-ease),text-decoration-color .15s var(--rg-ease)}
+.rg-talk a:hover{color:var(--blue);text-decoration-color:var(--blue)}
+.rg-top a:focus-visible{outline:2px solid var(--rg-focus);outline-offset:4px}
 
 .rg{background:var(--rg-bg);color:var(--rg-text)}
 .rg [hidden]{display:none!important}
-.rg-sec{padding:80px 0 96px}
-.rg-grid{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);grid-template-areas:"intro card" "aside card";grid-template-rows:auto 1fr;column-gap:64px;row-gap:40px;align-items:start}
+.rg-grid{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);column-gap:96px;align-items:start;padding-top:80px;padding-bottom:112px}
 
-/* intro column */
-.rg-intro{grid-area:intro;display:flex;flex-direction:column;gap:24px}
-.rg-aside{grid-area:aside;display:flex;flex-direction:column;gap:24px}
-.rg-card{grid-area:card}
-.rg-eyebrow{font-family:var(--mono);font-size:13px;color:var(--rg-muted)}
-.rg h1{font-size:clamp(36px,4.2vw,56px);font-weight:300;letter-spacing:-.03em;line-height:1.06;color:var(--rg-text)}
+/* left: what this is and what happens next */
+.rg-intro{display:flex;flex-direction:column;gap:24px;padding-top:24px}
+.rg-eyebrow{font-family:var(--mono);font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:var(--rg-muted)}
+.rg h1{font-size:clamp(40px,4.4vw,60px);font-weight:300;letter-spacing:-.03em;line-height:1.04;color:var(--rg-text)}
 .rg .gold{color:var(--blue);font-style:normal}
-.rg-lead{font-size:18px;color:var(--rg-soft);max-width:30em}
-.rg-next{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
-.rg-next li{display:grid;grid-template-columns:40px minmax(0,1fr);gap:12px;padding:16px 0;border-top:1px solid var(--rg-line)}
-.rg-next li:last-child{border-bottom:1px solid var(--rg-line)}
-.rg-next .n{font-family:var(--mono);font-size:13px;color:var(--rg-muted);padding-top:2px;font-variant-numeric:tabular-nums}
-.rg-next b{display:block;font-weight:500;font-size:16px}
-.rg-next span:not(.n){display:block;font-size:14px;color:var(--rg-muted);line-height:1.5;margin-top:4px}
-.rg-talk{font-size:15px;color:var(--rg-muted)}
+.rg-lead{font-size:18px;color:var(--rg-soft);max-width:28em}
+.rg-next{list-style:none;margin:16px 0 0;padding:0;border-top:1px solid var(--rg-line)}
+.rg-next li{display:grid;grid-template-columns:40px minmax(0,1fr);gap:8px;padding:16px 0;border-bottom:1px solid var(--rg-line);font-size:16px}
+.rg-next .n{font-family:var(--mono);font-size:13px;color:var(--blue);padding-top:3px;font-variant-numeric:tabular-nums}
+.rg-ticks{list-style:none;margin:8px 0 0;padding:0;display:flex;flex-direction:column;gap:12px}
+.rg-ticks li{display:flex;align-items:flex-start;gap:12px;font-size:15px;color:var(--rg-soft)}
+.rg svg{fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+.rg-ticks svg{width:16px;height:16px;flex:none;margin-top:4px;color:var(--rg-text)}
+
 .rg a{color:var(--rg-text);text-decoration:underline;text-underline-offset:3px;text-decoration-color:var(--rg-edge);transition:color .15s var(--rg-ease),text-decoration-color .15s var(--rg-ease)}
 .rg a:hover{color:var(--blue);text-decoration-color:var(--blue)}
 .rg a:focus-visible{outline:2px solid var(--rg-focus);outline-offset:2px}
 
-/* form card */
-.rg-card{background:var(--rg-card);border:1px solid var(--rg-line);padding:40px}
-.rg-form{display:flex;flex-direction:column;gap:24px}
+/* right: the card */
+.rg-card{padding:0;background:var(--rg-card);border:1px solid var(--rg-line);box-shadow:0 1px 2px rgba(11,12,14,.04),0 16px 40px -24px rgba(11,12,14,.18)}
+.rg-prog{padding:24px 40px 0}
+.rg-prog-l{display:flex;justify-content:space-between;gap:16px;font-family:var(--mono);font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--rg-muted);font-variant-numeric:tabular-nums}
+.rg-prog-l #prog-step{color:var(--rg-text)}
+.rg-bar{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin-top:12px}
+.rg-bar span{display:block;height:4px;background:var(--rg-line);position:relative;overflow:hidden}
+.rg-bar span::after{content:"";position:absolute;inset:0;background:var(--blue);transform:scaleX(0);transform-origin:left;transition:transform .4s var(--rg-ease)}
+/* step 1: half the first segment; step 2: first full, second half; sent: both full */
+.rg-card[data-step="1"] .rg-bar span:first-child::after,.rg-card[data-step="2"] .rg-bar span:last-child::after{transform:scaleX(.5)}
+.rg-card[data-step="2"] .rg-bar span:first-child::after,.rg-card[data-step="done"] .rg-bar span::after{transform:scaleX(1)}
+
+.rg-form,.rg-done{padding:32px 40px 40px}
+.rg-step{display:flex;flex-direction:column;gap:24px}
+.rg-step.enter,.rg-done.enter{animation:rg-in .28s var(--rg-ease)}
+@keyframes rg-in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.rg-card h2{font-size:28px;font-weight:400;letter-spacing:-.02em;line-height:1.15}
+.rg-card h2:focus{outline:0}
 .rg-row{display:grid;grid-template-columns:1fr 1fr;gap:16px}
 .rg-f{display:flex;flex-direction:column;gap:8px;min-width:0;margin:0;padding:0;border:0}
-.rg-l{font-size:14px;font-weight:500;color:var(--rg-text);padding:0}
+.rg-l{font-size:15px;font-weight:500;color:var(--rg-text);padding:0;margin-bottom:0}
+legend.rg-l{margin-bottom:8px}
 .rg-l .opt{font-weight:400;color:var(--rg-muted);margin-left:4px}
 .rg input[type=text],.rg input[type=email],.rg input[type=tel],.rg select,.rg textarea{width:100%;min-height:52px;background:var(--rg-field);border:1px solid var(--rg-edge);border-radius:0;color:var(--rg-text);
   font:inherit;font-size:16px;padding:0 16px;transition:border-color .15s var(--rg-ease),box-shadow .15s var(--rg-ease)}
 .rg textarea{padding:12px 16px;line-height:1.5;resize:vertical;min-height:112px}
-.rg ::placeholder{color:var(--fog);opacity:1}
 .rg select{-webkit-appearance:none;appearance:none;cursor:pointer;padding-right:44px;
   background:var(--rg-field) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%235a5e66' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") no-repeat right 16px center/16px}
 .rg select option{background:var(--white);color:var(--ink)}
@@ -45,74 +69,127 @@
 .rg input:focus,.rg select:focus,.rg textarea:focus{outline:0;border-color:var(--rg-focus);box-shadow:0 0 0 3px var(--rg-halo)}
 .rg [aria-invalid=true]{border-color:var(--rg-bad)!important}
 .rg [aria-invalid=true]:focus{box-shadow:0 0 0 3px rgba(180,35,24,.2)}
-.rg-hint{font-size:13px;color:var(--rg-muted)}
-.rg-count{text-align:right;font-family:var(--mono);font-size:12px;font-variant-numeric:tabular-nums;color:var(--rg-muted)}
+.rg-hint{font-size:14px;color:var(--rg-muted)}
 .rg-err{font-size:14px;color:var(--rg-bad);line-height:1.45}
 
-/* phone: compact code on the left (the list itself shows full country names), number on the right */
-.rg-tel{display:grid;grid-template-columns:128px minmax(0,1fr);gap:8px}
+/* a small tick inside a field once its answer is good */
+.rg-in{position:relative;min-width:0}
+.rg-in input{padding-right:44px!important}
+.rg-ok{position:absolute;right:16px;top:50%;width:16px;height:16px;margin-top:-8px;color:var(--rg-ok);opacity:0;transform:scale(.8);transition:opacity .15s var(--rg-ease),transform .15s var(--rg-ease);pointer-events:none}
+.rg-in.is-ok .rg-ok{opacity:1;transform:none}
+
+/* phone: country code on the left (the list shows full country names), number on the right */
+.rg-tel{display:grid;grid-template-columns:120px minmax(0,1fr);gap:8px}
 .rg-cc{position:relative}
-.rg-cc select{position:absolute;inset:0;opacity:0;height:100%}
-.rg-cc span{display:flex;align-items:center;height:100%;min-height:52px;padding:0 36px 0 16px;background:var(--rg-field) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%235a5e66' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") no-repeat right 12px center/16px;
+.rg-cc select{position:absolute;inset:0;opacity:0;height:100%;font-size:16px}
+.rg-cc span{display:flex;align-items:center;height:100%;min-height:52px;padding:0 32px 0 16px;background:var(--rg-field) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%235a5e66' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") no-repeat right 12px center/16px;
   border:1px solid var(--rg-edge);color:var(--rg-text);font-family:var(--mono);font-size:15px;white-space:nowrap;pointer-events:none;transition:border-color .15s var(--rg-ease),box-shadow .15s var(--rg-ease)}
 .rg-cc:hover span{border-color:var(--rg-hover)}
-.rg-cc select:focus-visible+span,.rg-cc select:focus+span{border-color:var(--rg-focus);box-shadow:0 0 0 3px var(--rg-halo)}
+.rg-cc select:focus+span{border-color:var(--rg-focus);box-shadow:0 0 0 3px var(--rg-halo)}
 .rg #f-phone{font-family:var(--mono);font-size:16px;letter-spacing:.02em;font-variant-numeric:tabular-nums}
+
+/* shared: hidden native inputs behind styled labels */
+.rg-seg label,.rg-pick label,.rg-pills label{position:relative;cursor:pointer}
+.rg-seg input,.rg-pick input,.rg-pills input{position:absolute;opacity:0;width:1px;height:1px;margin:0}
 
 /* Company / Individual */
 .rg-seg{display:grid;grid-template-columns:1fr 1fr;border:1px solid var(--rg-edge)}
-.rg-seg label,.rg-chips label{position:relative;cursor:pointer}
-.rg-seg input,.rg-chips input{position:absolute;opacity:0;width:1px;height:1px}
-.rg-seg span{display:flex;align-items:center;justify-content:center;min-height:48px;font-size:15px;color:var(--rg-muted);background:var(--rg-field);transition:background-color .15s var(--rg-ease),color .15s var(--rg-ease)}
+.rg-seg span{display:flex;align-items:center;justify-content:center;min-height:48px;font-size:16px;color:var(--rg-muted);background:var(--rg-field);transition:background-color .15s var(--rg-ease),color .15s var(--rg-ease)}
 .rg-seg label+label span{border-left:1px solid var(--rg-edge)}
 .rg-seg label:hover span{color:var(--rg-text)}
-.rg-seg input:checked+span{background:var(--wash);color:var(--rg-text);box-shadow:inset 0 -2px 0 var(--blue)}
+.rg-seg input:checked+span{background:var(--wash);color:var(--rg-text);font-weight:500;box-shadow:inset 0 -2px 0 var(--blue)}
 
-/* service chips */
-.rg-chips{display:flex;flex-wrap:wrap;gap:8px}
-.rg-chips span{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 16px;border:1px solid var(--rg-edge);background:var(--rg-field);font-size:15px;color:var(--rg-soft);transition:border-color .15s var(--rg-ease),color .15s var(--rg-ease)}
-.rg-chips span::before{content:"";width:12px;height:12px;border:1px solid var(--rg-muted);flex:none;transition:background-color .15s var(--rg-ease),border-color .15s var(--rg-ease)}
-.rg-chips label:hover span{border-color:var(--rg-hover);color:var(--rg-text)}
-.rg-chips input:checked+span{border-color:var(--blue);color:var(--rg-text)}
-.rg-chips input:checked+span::before{background:var(--blue);border-color:var(--blue)}
-.rg-seg input:focus-visible+span,.rg-chips input:focus-visible+span{outline:2px solid var(--rg-focus);outline-offset:2px}
+/* what you need: checkbox cards */
+.rg-pick{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.rg-pick label{display:grid;grid-template-columns:20px minmax(0,1fr);column-gap:12px;row-gap:4px;align-items:start;padding:16px;min-height:44px;background:var(--rg-field);border:1px solid var(--rg-edge);transition:border-color .15s var(--rg-ease),background-color .15s var(--rg-ease)}
+.rg-pick .box{grid-row:1/3;width:20px;height:20px;margin-top:1px;border:1px solid var(--rg-muted);display:flex;align-items:center;justify-content:center;color:var(--white);transition:background-color .15s var(--rg-ease),border-color .15s var(--rg-ease)}
+.rg-pick .box svg{width:14px;height:14px;stroke-width:2;opacity:0;transition:opacity .15s var(--rg-ease)}
+.rg-pick .t{font-size:16px;font-weight:500;line-height:1.35}
+.rg-pick .s{font-size:14px;color:var(--rg-muted);line-height:1.45}
+.rg-pick label:hover{border-color:var(--rg-hover)}
+.rg-pick label:has(input:checked){border-color:var(--blue);background:var(--wash);box-shadow:inset 0 0 0 1px var(--blue)}
+.rg-pick input:checked+.box{background:var(--blue);border-color:var(--blue)}
+.rg-pick input:checked+.box svg{opacity:1}
+
+/* how much: single-choice pills */
+.rg-pills{display:flex;flex-wrap:wrap;gap:8px}
+.rg-pills span{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border:1px solid var(--rg-edge);background:var(--rg-field);font-size:15px;color:var(--rg-soft);font-variant-numeric:tabular-nums;transition:border-color .15s var(--rg-ease),background-color .15s var(--rg-ease),color .15s var(--rg-ease)}
+.rg-pills label:hover span{border-color:var(--rg-hover);color:var(--rg-text)}
+.rg-pills input:checked+span{border-color:var(--blue);background:var(--wash);color:var(--rg-text);box-shadow:inset 0 0 0 1px var(--blue)}
+.rg-seg input:focus-visible+span,.rg-pills input:focus-visible+span,.rg-pick input:focus-visible+.box{outline:2px solid var(--rg-focus);outline-offset:2px}
+
+/* note for the team, folded away until asked for */
+.rg-note #w-note{display:flex;flex-direction:column;gap:8px}
+.rg-count{text-align:right;font-family:var(--mono);font-size:12px;font-variant-numeric:tabular-nums;color:var(--rg-muted)}
+.rg-more,.rg-back{display:inline-flex;align-items:center;gap:8px;align-self:flex-start;min-height:44px;padding:0;border:0;background:none;color:var(--rg-text);font:inherit;font-size:15px;cursor:pointer;
+  text-decoration:underline;text-underline-offset:3px;text-decoration-color:var(--rg-edge);transition:color .15s var(--rg-ease),text-decoration-color .15s var(--rg-ease)}
+.rg-more svg,.rg-back svg{width:16px;height:16px;flex:none}
+.rg-back{text-decoration:none;color:var(--rg-muted);margin:-12px 0 -8px}
+.rg-more:hover,.rg-back:hover{color:var(--blue);text-decoration-color:var(--blue)}
+.rg-more:focus-visible,.rg-back:focus-visible{outline:2px solid var(--rg-focus);outline-offset:2px}
 
 /* honeypot: off screen for people, still in the form for bots */
 .rg-hp{position:absolute;left:-10000px;top:auto;width:1px;height:1px;overflow:hidden}
 
-/* send: the same primary as the header's Get started */
-.rg-send{display:flex;flex-direction:column;gap:12px;padding-top:8px;border-top:1px solid var(--rg-line);margin-top:8px}
-.rg-btn{margin-top:16px;align-self:flex-start;min-height:56px;padding:0 32px;border:0;border-radius:0;background:var(--blue);color:var(--white);font:inherit;font-size:16px;font-weight:500;cursor:pointer;
-  transition:background-color .15s var(--rg-ease),transform .1s var(--rg-ease)}
+/* buttons */
+.rg-send{display:flex;flex-direction:column;gap:16px;padding-top:8px}
+.rg-btn{display:inline-flex;align-items:center;justify-content:center;gap:12px;align-self:flex-start;min-height:56px;padding:0 32px;border:1px solid var(--blue);border-radius:0;background:var(--blue);color:var(--white);font:inherit;font-size:16px;font-weight:500;cursor:pointer;
+  transition:background-color .15s var(--rg-ease),border-color .15s var(--rg-ease),color .15s var(--rg-ease),transform .1s var(--rg-ease)}
+.rg-btn svg{width:16px;height:16px;transition:transform .15s var(--rg-ease)}
 .rg-btn:hover{background:var(--blue-dark)}
+.rg-btn:hover svg{transform:translateX(2px)}
 .rg-btn:active{transform:scale(.98)}
 .rg-btn:focus-visible{outline:2px solid var(--rg-focus);outline-offset:3px}
-.rg-btn[disabled]{background:var(--fog);color:var(--white);cursor:progress}
-.rg-small{font-size:13px;color:var(--rg-muted);line-height:1.5}
+.rg-btn[disabled]{background:var(--fog);border-color:var(--fog);color:var(--white);cursor:progress}
+.rg a.rg-btn{color:var(--white);text-decoration:none}
+.rg a.rg-btn:hover{background:var(--blue-dark);border-color:var(--blue-dark)}
+.rg a.rg-btn.line{background:var(--white);color:var(--rg-text);border-color:var(--rg-edge)}
+.rg a.rg-btn.line:hover{border-color:var(--rg-text);background:var(--white)}
+.rg-small{font-size:14px;color:var(--rg-muted);line-height:1.5}
 
-/* problems and the confirmation */
-.rg-banner{border:1px solid rgba(180,35,24,.35);background:#FDF3F2;padding:16px;font-size:15px;color:var(--rg-text);line-height:1.5}
+/* problems */
+.rg-banner{border:1px solid rgba(180,35,24,.35);background:#FDF3F2;padding:16px;font-size:15px;color:var(--rg-text);line-height:1.5;margin-bottom:24px}
 .rg-banner:focus{outline:0}
 .rg-banner ul{margin:8px 0 0;padding-left:20px;color:var(--rg-soft)}
 .rg-banner button{border:0;background:none;padding:0;color:inherit;font:inherit;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
-.rg-done{display:flex;flex-direction:column;gap:16px}
-.rg-done:focus{outline:0}
-.rg-done h2{font-size:32px;font-weight:300;letter-spacing:-.02em;line-height:1.15}
-.rg-done p{color:var(--rg-soft);font-size:16px}
-.rg-ref{font-family:var(--mono);font-size:14px}
-.rg-ref b{font-weight:500;color:var(--blue);margin-left:8px;font-size:16px;letter-spacing:.02em}
 
-@media (prefers-reduced-motion:reduce){.rg *{transition:none!important}}
+/* thank you: same card, progress complete */
+.rg-done{display:flex;flex-direction:column;gap:16px}
+.rg-done>p{color:var(--rg-soft);font-size:16px}
+.rg-ref{font-family:var(--mono);font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:var(--rg-muted)!important}
+.rg-ref b{font-weight:500;color:var(--blue);margin-left:8px;font-size:16px;letter-spacing:.04em}
+.rg-ready{margin-top:8px;padding:24px;background:var(--paper);border:1px solid var(--rg-line)}
+.rg-ready h3{font-size:17px;font-weight:500;letter-spacing:0;margin:0 0 12px}
+.rg-ready ul{list-style:none;margin:0 0 16px;padding:0;counter-reset:rd}
+.rg-ready li{counter-increment:rd;position:relative;padding:8px 0 8px 32px;border-top:1px solid var(--rg-line);font-size:15px;line-height:1.45}
+.rg-ready li::before{content:counter(rd,decimal-leading-zero);position:absolute;left:0;top:11px;font-family:var(--mono);font-size:12px;color:var(--rg-muted);font-variant-numeric:tabular-nums}
+.rg-ready li.opt{color:var(--rg-muted)}
+.rg-acts{display:flex;flex-wrap:wrap;gap:12px;margin-top:8px}
+
+@media (prefers-reduced-motion:reduce){.rg *,.rg *::after{transition:none!important;animation:none!important}}
 @media (max-width:1040px){
-  .rg-grid{grid-template-columns:1fr;grid-template-areas:"intro" "card" "aside";grid-template-rows:auto;row-gap:40px}
+  .rg-grid{column-gap:48px;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr)}
 }
-@media (max-width:640px){
-  .rg-sec{padding:40px 0 64px}
-  .rg-grid{row-gap:32px}
-  .rg-card{padding:24px 20px;margin:0 -8px}
-  .rg-row{grid-template-columns:1fr;gap:24px}
+@media (max-width:860px){
+  /* the form comes first on small screens; the explanation follows */
+  .rg-grid{grid-template-columns:1fr;row-gap:48px;padding-top:24px;padding-bottom:64px}
+  .rg-card{order:-1}
+  .rg-intro{padding-top:0}
+}
+@media (max-width:560px){
+  .rg-top .wrap{min-height:64px;gap:16px}
+  .rg-top .logo svg{height:18px}
+  .rg-talk{font-size:13px;line-height:1.35}
+  .rg-talk span{display:block}
+  .rg-grid{padding-top:16px}
+  .rg-card{margin:0 -8px}
+  .rg-prog{padding:20px 20px 0}
+  .rg-form,.rg-done{padding:24px 20px 28px}
+  .rg-card h2{font-size:24px}
+  .rg-row,.rg-pick{grid-template-columns:1fr}
+  .rg-row{gap:24px}
   .rg-tel{grid-template-columns:112px minmax(0,1fr)}
   .rg-lead{font-size:17px}
-  .rg-btn{align-self:stretch}
-  .rg-done h2{font-size:28px}
+  .rg-btn,.rg-acts .rg-btn{align-self:stretch;width:100%}
+  .rg-ready{padding:20px 16px}
 }
