@@ -5,8 +5,12 @@ Static site (no build step) plus a small registration backend, deployed on Verce
 ## Pages
 - `/` `/platform` `/team` `/contact` — marketing site
 - `/terms` `/privacy` — stub pages until the final copy is supplied
-- `/register` — retired: redirects to the onboarding start page (`START_URL` in `site.js`, the only place it is set).
-  Every "Open an account / Get started / Get a quote" link carries `data-start` and is pointed at it by `site.js`.
+- `/register` — the short enquiry form (name, email, mobile, company, country, needs, volume, a message). It feeds the
+  CRM through `/api/save` with `submit: true` (on Azure, see AZURE.md). Every "Open an account / Get started / Get a
+  quote" link carries `data-start` and links here. The full onboarding requirements (licence, addresses, owners, source
+  of funds, documents) are never asked for on the website: the CRM sends a secure onboarding-pack link afterwards.
+  `START_URL` in `site.js` is that pack's entry, kept for later and not used by the site.
+  Phone rules (country codes, lengths, parsing of +44 / 0044 numbers) are in `register-phone.js`, shared with the API.
 - `/registrations` (on Azure; `/admin` on Vercel) — team view of earlier registrations (needs the admin key)
 - Contact: one route, "Speak to us" — WhatsApp +44 7851 304190, support@delta-bridge.io, +44 7851 304 190.
 
@@ -21,8 +25,10 @@ Until step 1 is done the form still works in the browser but shows "Saved on thi
 shows an error rather than pretending it went through.
 
 ## How it works
-- `api/save.js` creates and updates a registration as the applicant types (once a valid email is entered).
-- `api/load.js` returns a draft for the "carry on later" link (`/register?r=<id>`).
+- `api/save.js` creates or updates a registration. The `/register` page calls it only when the visitor presses Send
+  (answers are kept on the device until then). The Vercel version stores the record but does not forward it to the CRM;
+  the Azure version (`azure/`) does, and the page only shows "sent" when the CRM accepted it.
+- `api/load.js` returns a stored draft by id (no longer used by the website).
 - `api/upload.js` stores documents (PDF, JPG, PNG, up to 4 MB each).
 - `api/admin.js` lists registrations and serves documents to the team.
 - Everything is kept in the private Blob store: `registrations/<id>.json` and `docs/<id>/…`.
