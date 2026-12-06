@@ -1,5 +1,11 @@
 // Delta Bridge marketing site: small interactions only. No data leaves the page.
 (function () {
+  // Every "Open an account", "Get started" and "Get a quote" link carries data-start and goes to /register, the short
+  // enquiry form, as written in the HTML. Nothing here rewrites them.
+  // START_URL is the CRM's onboarding-pack entry. Not used on the site: the CRM sends that link after an enquiry.
+  // Kept here for later.
+  var START_URL = 'https://delta.vaultmoney.io/brand/deltabridge/portal/start.html';
+
   // mobile menu: animated open and close, closes on link tap or Escape
   var nav = document.querySelector('.nav');
   var mb = document.querySelector('.menu-btn');
@@ -22,7 +28,7 @@
     var io = new IntersectionObserver(function (es) {
       es.forEach(function (e) { if (e.isIntersecting) { e.target.classList.remove('pre'); io.unobserve(e.target); } });
     }, { rootMargin: '0px 0px -8% 0px' });
-    document.querySelectorAll('section .head, .pain>div, .cmp, .svc, .reverse, .steps>div, .calc, .show, .feats>*, .ind, .said blockquote, .booking, .flow>div, .faq details, .cards>*, .frow .vis, .frow .copy, .timeline>div, .rules>div, .facts>div, .cta-phones .phone').forEach(function (el) {
+    document.querySelectorAll('section .head, .pain>div, .cmp, .svc, .reverse, .steps>div, .calc, .show, .feats>*, .ind, .said blockquote, .speak, .flow>div, .faq details, .cards>*, .frow .vis, .frow .copy, .timeline>div, .rules>div, .facts>div, .cta-phones .phone').forEach(function (el) {
       if (el.getBoundingClientRect().top < window.innerHeight) return;
       var i = Array.prototype.indexOf.call(el.parentNode.children, el);
       el.classList.add('rvl', 'pre'); el.style.transitionDelay = Math.min(i, 5) * 70 + 'ms';
@@ -80,61 +86,5 @@
       });
     });
     draw();
-  });
-
-  // booking picker
-  document.querySelectorAll('[data-booking]').forEach(function (bk) {
-    var sel = { name: '', role: '', day: '', time: '' };
-    var out = bk.querySelector('[data-summary]');
-    var side = document.querySelector('[data-selected-person]');
-    var group = function (attr, key, after) {
-      var items = bk.querySelectorAll('[' + attr + ']');
-      items.forEach(function (b) {
-        if (b.getAttribute('aria-pressed') === 'true') { sel[key] = b.getAttribute(attr); if (after) after(b, true); }
-        b.addEventListener('click', function () {
-          items.forEach(function (x) { x.setAttribute('aria-pressed', x === b); });
-          sel[key] = b.getAttribute(attr);
-          if (after) after(b);
-          draw();
-        });
-      });
-    };
-    // next five working days (Mon to Fri), starting tomorrow
-    var daysEl = bk.querySelector('[data-days]');
-    if (daysEl) {
-      var d = new Date(), n = 0, first = null;
-      while (n < 5) {
-        d.setDate(d.getDate() + 1);
-        if (d.getDay() === 0 || d.getDay() === 6) continue;
-        if (!first) first = new Date(d);
-        var b = document.createElement('button');
-        b.type = 'button'; b.className = 'day';
-        var wd = d.toLocaleDateString('en-GB', { weekday: 'short' });
-        b.setAttribute('data-day', wd + ' ' + d.getDate() + ' ' + d.toLocaleDateString('en-GB', { month: 'short' }));
-        b.setAttribute('aria-pressed', n === 0 ? 'true' : 'false');
-        b.innerHTML = '<small>' + wd + '</small><b>' + d.getDate() + '</b>';
-        daysEl.appendChild(b); n++;
-      }
-      var m = bk.querySelector('[data-month]');
-      if (m) m.textContent = first.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
-    }
-    var draw = function () { out.textContent = sel.day + ', ' + sel.time + ' · 20 min video call with ' + sel.role; };
-    group('data-role', 'role', function (b) {
-      if (!side) return;
-      side.querySelector('img').src = b.querySelector('img').src;
-      side.querySelector('[data-role-out]').textContent = b.dataset.title;
-    });
-    group('data-day', 'day');
-    group('data-time', 'time');
-    draw();
-  });
-
-  // forms are not connected yet: show a plain notice instead of sending anything
-  document.querySelectorAll('form[data-demo]').forEach(function (f) {
-    f.addEventListener('submit', function (e) {
-      e.preventDefault();
-      var n = f.querySelector('.note');
-      if (n) n.classList.add('show');
-    });
   });
 })();

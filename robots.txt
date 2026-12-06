@@ -1,0 +1,7 @@
+User-agent: *
+Allow: /
+Disallow: /registrations
+Disallow: /admin
+Disallow: /api
+
+Sitemap: https://delta-bridge.io/sitemap.xml

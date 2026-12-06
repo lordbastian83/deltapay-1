@@ -25,7 +25,7 @@ const KEY = 'k'.repeat(40);
 const env = (extra) => Object.assign({ AZURE_STORAGE_CONNECTION_STRING: 'DefaultEndpointsProtocol=https;AccountName=test', ADMIN_KEY: 'admin-key-123456', DELTAPAY_INTAKE_KEY: KEY }, extra);
 const req = (body, headers = {}, method = 'POST') => ({ method, headers, body: Buffer.from(typeof body === 'string' ? body : JSON.stringify(body || {})) });
 
-const DATA = { email: 'ana@harbourline.example', name: 'Ana Ruiz', dial: '+44', phone: '20 7946 0000', regCountry: 'United Kingdom',
+const DATA = { email: 'ana@harbourline.example', name: 'Ana Ruiz', cc: 'GB', dial: '+44', phone: '7911 123456', regCountry: 'United Kingdom',
   company: 'Harbourline Trading Ltd', website: 'harbourline.example', services: ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J'], monthly: '100k to 500k', typical: '50,000' };
 
 module.exports = { memStorage, mockCrm, env, req, KEY, DATA };
