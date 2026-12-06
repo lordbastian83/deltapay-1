@@ -1,10 +1,10 @@
 // Delta Bridge marketing site: small interactions only. No data leaves the page.
 (function () {
-  // The one onboarding link. Every "Open an account", "Get started" and "Get a quote" link carries data-start and is
-  // pointed here on load (its fallback href, /register, is redirected to the same URL by azure/src/lib/static.js,
-  // which reads this line). Change it here, and only here, when the start page moves to a delta-bridge.io host.
+  // Every "Open an account", "Get started" and "Get a quote" link carries data-start and goes to /register, the short
+  // enquiry form, as written in the HTML. Nothing here rewrites them.
+  // START_URL is the CRM's onboarding-pack entry. Not used on the site: the CRM sends that link after an enquiry.
+  // Kept here for later.
   var START_URL = 'https://delta.vaultmoney.io/brand/deltabridge/portal/start.html';
-  document.querySelectorAll('a[data-start]').forEach(function (a) { a.href = START_URL; });
 
   // mobile menu: animated open and close, closes on link tap or Escape
   var nav = document.querySelector('.nav');

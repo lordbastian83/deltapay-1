@@ -4,7 +4,7 @@
 const fs = require('fs');
 const path = require('path');
 
-const PAGES = new Set(['index', 'platform', 'team', 'contact', 'terms', 'privacy', 'registrations']);
+const PAGES = new Set(['index', 'platform', 'team', 'contact', 'register', 'terms', 'privacy', 'registrations']);
 // The Functions host reserves /admin, so the team page (admin.html) is served at /registrations; /admin and /admin.html redirect there.
 const FILE_FOR = { registrations: 'admin.html' };
 const TYPES = {
@@ -31,21 +31,6 @@ function staticRoot(env = process.env) {
   return fs.existsSync(pub) ? pub : path.resolve(__dirname, '..', '..', '..');
 }
 
-// The onboarding start page. The one place it is set is START_URL in site.js (the browser points every data-start link
-// at it); it is read from there, not copied, so the /register redirect can never drift from the links.
-const startUrls = new Map();
-function startUrl(root = staticRoot()) {
-  if (!startUrls.get(root)) { // misses are not cached: azure/public may be mid-copy
-    let url = null;
-    try {
-      const m = fs.readFileSync(path.join(root, 'site.js'), 'utf8').match(/\bvar START_URL = '(https:\/\/[^'\s]+)';/);
-      if (m) url = m[1];
-    } catch (e) { /* no site.js under this root */ }
-    startUrls.set(root, url);
-  }
-  return startUrls.get(root);
-}
-
 const text = (status, msg) => ({ status, buffer: Buffer.from(msg), headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' } });
 
 function serve(rawPath, method, root = staticRoot(), opts = {}) {
@@ -61,13 +46,6 @@ function serve(rawPath, method, root = staticRoot(), opts = {}) {
   if (p.endsWith('/')) return redirect('/' + p.replace(/\/+$/, ''));
   if (p === 'index' || p === 'index.html') return redirect('/');
   if (p === 'admin' || p === 'admin.html' || p === 'registrations.html') return redirect('/registrations');
-  // /register is retired: one onboarding entrance, the start page. 302 (not 301) because that URL will move to a
-  // delta-bridge.io host and browsers must not cache the old target.
-  if (p === 'register' || p === 'register.html') {
-    const to = startUrl(root) || startUrl(staticRoot());
-    if (!to) return text(404, 'Not found');
-    return { status: 302, buffer: Buffer.alloc(0), headers: { Location: to, 'Cache-Control': 'no-cache' } };
-  }
   if (p.endsWith('.html') && PAGES.has(p.slice(0, -5))) return redirect('/' + p.slice(0, -5));
 
   let file;
@@ -88,4 +66,4 @@ function serve(rawPath, method, root = staticRoot(), opts = {}) {
   };
 }
 
-module.exports = { serve, staticRoot, canonicalRedirect, startUrl, PAGES };
+module.exports = { serve, staticRoot, canonicalRedirect, PAGES };

@@ -15,8 +15,10 @@ for (const f of fs.readdirSync(root)) {
   if (FILES.test(f) && fs.statSync(path.join(root, f)).isFile()) { fs.copyFileSync(path.join(root, f), path.join(out, f)); n++; }
 }
 fs.cpSync(path.join(root, 'assets'), path.join(out, 'assets'), { recursive: true });
-// Every clean URL in src/lib/static.js needs its page, and site.js carries START_URL for the /register redirect.
-const REQUIRED = ['index.html', 'platform.html', 'team.html', 'contact.html', 'terms.html', 'privacy.html', 'admin.html', 'site.js', 'styles.css', 'sitemap.xml', 'robots.txt'];
+// Every clean URL in src/lib/static.js needs its page. /register also needs its script, styles and the phone rules
+// (register-phone.js is required by the API too, through src/lib/phone.js).
+const REQUIRED = ['index.html', 'platform.html', 'team.html', 'contact.html', 'register.html', 'terms.html', 'privacy.html', 'admin.html',
+  'site.js', 'styles.css', 'register.js', 'register.css', 'register-phone.js', 'sitemap.xml', 'robots.txt'];
 const missing = REQUIRED.filter((f) => !fs.existsSync(path.join(out, f)));
 if (missing.length) { console.error('missing from azure/public: ' + missing.join(', ')); process.exit(1); }
 console.log('static files copied: ' + n + ' root files + assets');
