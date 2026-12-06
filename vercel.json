@@ -1,4 +1,12 @@
 {
   "cleanUrls": true,
-  "trailingSlash": false
+  "trailingSlash": false,
+  "redirects": [
+    {
+      "source": "/:path*",
+      "has": [{ "type": "host", "value": "www.delta-bridge.io" }],
+      "destination": "https://delta-bridge.io/:path*",
+      "statusCode": 301
+    }
+  ]
 }
