@@ -20,6 +20,36 @@ async function deliver(rec, req, deps) {
   return res;
 }
 
+// /register's Continue: { id?, data: step 1 answers, step: 1, partial: true }. Stores the contact details as a partial
+// lead in the website's own record (registrations/<id>, status 'draft', partial true) so the team sees it at
+// /registrations, and NEVER calls the CRM: the CRM intake is insert-only and a later call with the same WebsiteLeads id
+// would be ignored as a duplicate, losing the step 2 answers. The final Send completes this same record.
+// Only the step 1 fields are taken; anything else in data is ignored and earlier answers on the record are kept.
+// Bad contact details: 400 { error, fields } and nothing is stored or changed. Calling it again with the id updates the
+// same record (Continue twice, Back and Continue, a reload).
+async function savePartial(b, deps) {
+  const d = b.data || {};
+  const bad = intake.checkContact(d);
+  if (bad) return C.send(400, { error: bad.error, fields: bad.fields, status: 'draft' });
+  const now = new Date().toISOString();
+  let rec;
+  if (b.id) {
+    if (!C.ID_RE.test(String(b.id))) return C.send(400, { error: 'bad_id' });
+    rec = await deps.storage.readJson(C.recPath(b.id));
+    if (!rec) return C.send(404, { error: 'not_found' });
+    if (rec.status === 'submitted' && rec.intake && rec.intake.ok) return C.send(409, { error: 'already_submitted', reference: rec.reference });
+  } else {
+    const id = C.newId();
+    rec = { id, reference: C.reference(id), createdAt: now, status: 'draft', step: 1, data: {}, files: [] };
+  }
+  rec.data = Object.assign({}, rec.data || {}, intake.contactOf(d));
+  // A send that never reached the CRM goes back to draft while the visitor edits step 1; Send delivers it again.
+  rec.status = 'draft'; delete rec.submittedAt;
+  rec.step = 1; rec.partial = true; rec.partialAt = now; rec.updatedAt = now;
+  await deps.storage.writeJson(C.recPath(rec.id), rec);
+  return C.send(200, { ok: true, id: rec.id, reference: rec.reference, status: rec.status, partial: true });
+}
+
 async function save(req, deps) {
   if (notPost(req)) return notPost(req);
   if (noStorage(deps)) return noStorage(deps);
@@ -27,6 +57,7 @@ async function save(req, deps) {
     const b = C.body(req);
     if (JSON.stringify(b).length > 60000) return C.send(413, { error: 'too_large' });
     const submit = b.submit === true;
+    if (b.partial === true && !submit) return await savePartial(b, deps);
     let id = b.id, rec = null;
     if (id) {
       if (!C.ID_RE.test(id)) return C.send(400, { error: 'bad_id' });
@@ -64,6 +95,7 @@ async function save(req, deps) {
           return C.send(400, { error: bad.error, fields: bad.fields, id, reference: rec.reference, status: 'draft' });
         }
         rec.status = 'submitted'; rec.submittedAt = now; submitting = true;
+        delete rec.partial; // complete now: no longer a contact-only lead
       }
     }
     rec.updatedAt = now;
@@ -153,7 +185,7 @@ async function admin(req, deps) {
           const d = rec.data || {};
           out.push({ id: rec.id, reference: rec.reference, status: rec.status, step: rec.step, createdAt: rec.createdAt, updatedAt: rec.updatedAt,
             name: d.name || '', email: d.email || '', phone: ((d.dial || '') + ' ' + (d.phone || '')).trim(), company: d.company || '',
-            files: (rec.files || []).length, call: rec.callRequest ? true : false });
+            files: (rec.files || []).length, call: rec.callRequest ? true : false, partial: rec.partial === true });
         }
       }
       out.sort((a, c) => String(c.updatedAt).localeCompare(String(a.updatedAt)));

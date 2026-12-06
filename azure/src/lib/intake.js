@@ -40,13 +40,33 @@ const companyOf = (d) => t(d.company, 200) || (isIndividual(d) ? t(d.name, 200) 
 function check(d) {
   d = d || {};
   const fields = [];
-  if (isIndividual(d) && !t(d.name, 200)) fields.push('name'); // the name stands in for the company
+  if (!t(d.name, 200)) fields.push('name'); // asked at step 1 for everyone; for an individual it also stands in for the company
   if (!EMAIL_RE.test(t(d.email, 200))) fields.push('email');
   if (!isIndividual(d) && !t(d.company, 200)) fields.push('company');
   if (!Phone.normalise(d.cc, d.dial, d.phone).ok) fields.push('phone');
   if (!fields.length) return null;
   const only = fields.length === 1 ? fields[0] : '';
   return { error: only === 'email' ? 'email_required' : only === 'phone' ? 'phone_invalid' : 'company_and_email_required', fields };
+}
+
+// The step 1 answers /register saves at Continue as a partial lead.
+const CONTACT_FIELDS = ['ctype', 'name', 'email', 'cc', 'dial', 'phone'];
+const contactOf = (d) => {
+  d = d || {};
+  return { ctype: isIndividual(d) ? 'individual' : 'company', name: t(d.name, 120), email: t(d.email, 160), cc: t(d.cc, 2).toUpperCase(), dial: t(d.dial, 6), phone: t(d.phone, 24) };
+};
+
+// What stops a partial lead (step 1) from being stored: a name, a valid email and a valid phone. Same shape as check();
+// error is 'contact_required' when more than one is wrong.
+function checkContact(d) {
+  d = d || {};
+  const fields = [];
+  if (!t(d.name, 200)) fields.push('name');
+  if (!EMAIL_RE.test(t(d.email, 200))) fields.push('email');
+  if (!Phone.normalise(d.cc, d.dial, d.phone).ok) fields.push('phone');
+  if (!fields.length) return null;
+  const only = fields.length === 1 ? fields[0] : '';
+  return { error: only === 'email' ? 'email_required' : only === 'phone' ? 'phone_invalid' : 'contact_required', fields };
 }
 
 // "+44 7911 123456" from the stored cc, dial and phone, or '' if there is no usable number. Never doubles the dial code.
@@ -112,4 +132,4 @@ async function forward(rec, { env, headers = {}, fetchImpl = fetch }) {
   return { ok: false, http: 502, upstream: r.status, body: { error: 'intake_failed', upstream: r.status } };
 }
 
-module.exports = { buildPayload, check, phoneOf, forward, keyOk, DEFAULT_URL };
+module.exports = { buildPayload, check, checkContact, contactOf, CONTACT_FIELDS, phoneOf, forward, keyOk, DEFAULT_URL };

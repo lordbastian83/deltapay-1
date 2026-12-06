@@ -28,7 +28,7 @@
       el.innerHTML = '<div class="bar"><h2>' + j.items.length + ' registrations</h2><span class="muted">' + sub + ' sent · ' + (j.items.length - sub) + ' part-way</span></div>' +
         (j.items.length ? '<table><thead><tr><th>Reference</th><th>Company</th><th>Contact</th><th>Status</th><th>Documents</th><th>Call</th><th>Updated</th></tr></thead><tbody>' +
         j.items.map(function (x) { return '<tr data-id="' + x.id + '"><td class="mono">' + esc(x.reference) + '</td><td>' + esc(x.company || '—') + '</td><td>' + esc(x.name) + '<br><span class="muted">' + esc(x.email) + '<br>' + esc(x.phone) + '</span></td><td>' +
-          (x.status === 'submitted' ? '<span class="st ok">Sent</span>' : '<span class="st wait">Stopped at ' + esc(STEPS[x.step] || '') + '</span>') + '</td><td>' + x.files + ' of 3</td><td>' + (x.call ? 'Asked' : '') + '</td><td>' + when(x.updatedAt) + '</td></tr>'; }).join('') + '</tbody></table>' : '<p class="lead">Nothing yet.</p>');
+          (x.status === 'submitted' ? '<span class="st ok">Sent</span>' : x.partial ? '<span class="st wait">Partial: contact only</span>' : '<span class="st wait">Stopped at ' + esc(STEPS[x.step] || '') + '</span>') + '</td><td>' + x.files + ' of 3</td><td>' + (x.call ? 'Asked' : '') + '</td><td>' + when(x.updatedAt) + '</td></tr>'; }).join('') + '</tbody></table>' : '<p class="lead">Nothing yet.</p>');
     }).catch(function () { el.innerHTML = '<div class="banner">Couldn’t reach the server.</div>'; });
   }
   function detail(id) {
