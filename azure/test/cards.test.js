@@ -20,7 +20,13 @@ const ROUTES = [
   { url: 'cards/portal', file: 'cards-portal.html', h1: /Your card portal/ },
 ];
 // Cards pages and the files only they use. Brand and copy checks are scoped to these on purpose (not the whole site).
-const CARDS_FILES = [...ROUTES.map((r) => r.file), 'cards.css', 'cards-config.js', 'cards-fees-data.js', 'assets/scheme-mark.svg'];
+// The official Visa Brand Mark files, byte-for-byte as supplied by Visa (sha256 of the originals). Never edit them.
+const VISA_MARKS = {
+  'assets/visa-brand-mark-white.svg': 'e55eb945e3ef13a94cc4e0e5902b8e12743f8c8198ec7b974007acf7083eb0cf',
+  'assets/visa-brand-mark-blue.svg': 'eff70aaab94e01d4b1ae2271d2056078686667eb834e3efcdd7b10cc20350523',
+};
+const VISA_IMG = '<img class="scheme" src="/assets/visa-brand-mark-white.svg" alt="Visa">';
+const CARDS_FILES = [...ROUTES.map((r) => r.file), 'cards.css', 'cards-config.js', 'cards-fees-data.js', ...Object.keys(VISA_MARKS)];
 const textOf = (html) => html.replace(/<svg[\s\S]*?<\/svg>/g, '').replace(/<[^>]+>/g, ' ');
 
 test('the cards routes serve 200 with the right page', () => {
@@ -46,7 +52,8 @@ test('cards redirects and unknown paths', () => {
   assert.deepEqual([get('cards/portal.html').status, get('cards/portal.html').headers.Location], [308, '/cards/portal']);
   assert.equal(get('cards/nope').status, 404);
   assert.equal(get('cards/fees/x').status, 404);
-  for (const a of ['cards.css', 'cards-config.js', 'cards-fees-data.js', 'assets/scheme-mark.svg']) assert.equal(get(a).status, 200, a);
+  for (const a of ['cards.css', 'cards-config.js', 'cards-fees-data.js', ...Object.keys(VISA_MARKS)]) assert.equal(get(a).status, 200, a);
+  assert.equal(get('assets/scheme-mark.svg').status, 404, 'the typeset stand-in is retired');
 });
 
 test('the cards pages are noindex like the rest of the site, and the cards sub-navigation links all four public pages', () => {
@@ -141,11 +148,11 @@ test('copy check: contact address, one scheme logo, no decorative rule before la
   for (const r of ROUTES) {
     const t = read(r.file);
     assert.ok(!/support@(?!delta-bridge\.io)/.test(t), r.file);
-    assert.ok((t.match(/scheme-mark\.svg/g) || []).length <= 1, r.file + ' shows more than one scheme logo');
+    assert.ok((t.match(/visa-brand-mark-[a-z]+\.svg/g) || []).length <= 1, r.file + ' shows more than one scheme logo');
     // the only place a scheme is named is the alt text of the one mark
-    assert.ok(!/(mastercard|visa)/i.test(t.replace(/<svg[\s\S]*?<\/svg>/g, '').replace(/<img class="scheme" src="\/assets\/scheme-mark\.svg" alt="Visa">/g, '')), r.file + ' names a card scheme in text');
+    assert.ok(!/(mastercard|visa)/i.test(t.replace(/<svg[\s\S]*?<\/svg>/g, '').split(VISA_IMG).join('')), r.file + ' names a card scheme in text');
   }
-  assert.equal((read('cards.html').match(/<img class="scheme" src="\/assets\/scheme-mark\.svg" alt="Visa">/g) || []).length, 1);
+  assert.equal(read('cards.html').split(VISA_IMG).length - 1, 1);
   assert.match(read('cards-faq.html'), /support@delta-bridge\.io/);
   const css = read('cards.css');
   assert.ok(!/eyebrow[^{]*::(before|after)/.test(css), 'cards.css must not add a rule before eyebrow labels');
@@ -153,10 +160,63 @@ test('copy check: contact address, one scheme logo, no decorative rule before la
 
 test('card scheme: Visa only, one mark per card, no other scheme anywhere on the cards pages', () => {
   for (const f of CARDS_FILES) assert.ok(!/mastercard|maestro|amex|american express|unionpay|discover|#EB001B|#F79E1B|#FF5F00/i.test(read(f)), f + ' carries a non-Visa scheme mark or name');
-  const mark = read('assets/scheme-mark.svg');
-  assert.match(mark, /aria-label="Visa"/);
-  assert.equal((mark.match(/<svg\b/g) || []).length, 1);
+  for (const f of Object.keys(VISA_MARKS)) assert.equal((read(f).match(/<svg\b/g) || []).length, 1, f);
   assert.equal((read('cards.html').match(/class="scheme"/g) || []).length, 1, 'one scheme mark on the one card');
+});
+
+// Every file in the repo a visitor can be served, or that documents the site (no node_modules, build output or tests).
+const SITE_FILES = (() => {
+  const out = [];
+  const walk = (d) => {
+    for (const e of fs.readdirSync(path.join(root, d), { withFileTypes: true })) {
+      const rel = d ? d + '/' + e.name : e.name;
+      if (e.isDirectory()) { if (!/^(\.git|node_modules|public|test)$/.test(e.name)) walk(rel); }
+      else if (/\.(html|css|js|svg|md|json)$/.test(e.name) && e.name !== 'package-lock.json') out.push(rel);
+    }
+  };
+  walk('');
+  return out;
+})();
+
+test('Visa: the official Brand Mark files are served unaltered (byte-identical to the Visa originals)', () => {
+  const crypto = require('crypto');
+  for (const [f, sha] of Object.entries(VISA_MARKS)) {
+    const bytes = fs.readFileSync(path.join(root, f));
+    assert.equal(crypto.createHash('sha256').update(bytes).digest('hex'), sha, f + ' must be the official file, byte for byte');
+    const res = get(f);
+    assert.equal(res.status, 200, f);
+    assert.match(res.headers['Content-Type'], /^image\/svg\+xml/, f);
+    assert.ok(res.buffer.equals(bytes), f + ' is served as stored');
+  }
+  // White on the ink card mock; Blue is kept for paper surfaces
+  assert.ok(read('cards.html').includes(VISA_IMG));
+  assert.match(read('assets/visa-brand-mark-white.svg'), /fill: #fff;/);
+  assert.match(read('assets/visa-brand-mark-blue.svg'), /fill: #1434cb;/);
+});
+
+test('Visa: every mark has alt="Visa", no typeset stand-in or old asset remains, no lockup, no effects on the mark', () => {
+  let marks = 0;
+  for (const f of SITE_FILES) {
+    const t = read(f);
+    for (const m of t.matchAll(/<img\b[^>]*visa-brand-mark[^>]*>/gi)) { marks++; assert.match(m[0], /\balt="Visa"/, f + ': ' + m[0]); }
+    assert.ok(!/scheme-mark/.test(t), f + ' still references the retired scheme-mark.svg');
+    assert.ok(!/<text\b[^>]*>\s*VISA\s*<\/text>/i.test(t), f + ' has a typeset VISA stand-in');
+    assert.ok(!/\bVISA\b/.test(t), f + ' has an upper-case VISA stand-in');
+    assert.ok(!/enabled by visa/i.test(t), f + ' uses the Enabled by Visa lockup');
+    assert.ok(!/mastercard|maestro/i.test(t), f + ' names another card scheme');
+  }
+  assert.equal(marks, 1, 'one Visa mark on the site: the card mock on /cards');
+  for (const f of fs.readdirSync(path.join(root, 'assets'))) {
+    if (/\.svg$/i.test(f)) assert.ok(VISA_MARKS['assets/' + f], 'assets/' + f + ' is not an official Visa file');
+  }
+  const css = read('cards.css').replace(/\/\*[\s\S]*?\*\//g, '');
+  const rule = /\.cardart \.scheme\{([^}]*)\}/.exec(css);
+  assert.ok(rule, 'cards.css styles the mark');
+  assert.match(rule[1], /height:28px/, 'at least 23px tall');
+  assert.match(rule[1], /width:auto/, 'width follows the viewBox, no distortion');
+  assert.match(rule[1], /max-width:none/, 'never squeezed by img{max-width:100%}');
+  assert.match(rule[1], /margin:14px 0 0 14px/, '0.5x clear space towards card content');
+  assert.ok(!/\.scheme[^{]*\{[^}]*(filter|shadow|outline|opacity|mix-blend|transform|object-fit)/.test(css), 'no effects on the mark');
 });
 
 test('style rules: one upright .hl phrase per heading, none on the blue band, no italic, no label rule', () => {
