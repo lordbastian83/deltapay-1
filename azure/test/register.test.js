@@ -157,9 +157,95 @@ test('too short, too long and junk are refused, with the country and length name
   // never fewer than 7 digits, whatever the table says
   for (const c of Phone.COUNTRIES) assert.ok(c.min >= 7, c.cc);
   assert.equal(Phone.parse('123456', 'LB').valid, false);
-  assert.equal(Phone.errorText('GB'), 'Enter a valid UK mobile number (10 digits after +44)');
-  assert.equal(Phone.errorText('AE'), 'Enter a valid UAE mobile number (9 digits after +971)');
-  assert.equal(Phone.errorText('DE'), 'Enter a valid mobile number for Germany (10 to 11 digits after +49)');
+  assert.equal(Phone.errorText('GB'), 'This does not look like a UK mobile. Use 10 digits after +44, for example 07700 900123, or pick the right country and type the number with its code, for example +971 50 123 4567.');
+  assert.equal(Phone.errorText('AE'), 'This does not look like a UAE mobile. Use 9 digits after +971, for example 050 123 4567, or pick the right country and type the number with its code, for example +44 7700 900123.');
+  assert.equal(Phone.errorText('US'), 'This does not look like a US mobile. Use 10 digits after +1, for example 415 555 0132, or pick the right country and type the number with its code, for example +44 7700 900123.');
+  assert.equal(Phone.errorText('DE'), 'This does not look like a mobile number for Germany. Use 10 to 11 digits after +49, or pick the right country and type the number with its code, for example +44 7700 900123.');
+  assert.equal(Phone.errorText(''), 'Pick your country, then type your mobile number with its code, for example +44 7700 900123.');
+});
+
+// ---- forgiving phone input (Seb could not pass step 1 on the live page, 2026-12-06) ----
+const ch = (...codes) => String.fromCharCode(...codes);
+const UK = ['GB', '7700900123', '7700 900123', true];
+
+test('formats the live page refused now pass in one parse: typographic dashes, tel:, fullwidth plus, a UAE or UK number under the wrong country', () => {
+  assert.deepEqual(parse('07700' + ch(0x2013) + '900123', 'GB'), UK); // en dash
+  assert.deepEqual(parse('07700' + ch(0x2014) + '900123', 'GB'), UK); // em dash
+  assert.deepEqual(parse('tel:+44 7700 900123', 'GB'), UK);
+  assert.deepEqual(parse('tel:07700900123', 'GB'), UK);
+  assert.deepEqual(parse(ch(0xFF0B) + '44 7700 900123', 'GB'), UK); // fullwidth plus
+  // GB picked, a UAE mobile pasted: the picker moves to the UAE instead of regrouping it as "5012 34567"
+  assert.deepEqual(parse('050 123 4567', 'GB'), ['AE', '501234567', '50 123 4567', true]);
+  assert.equal(Phone.parse('050 123 4567', 'GB').switched, true);
+  // UAE (or US) picked, a UK mobile typed: accepted as UK and the picker moves
+  assert.deepEqual(parse('07700 900123', 'AE'), UK);
+  assert.equal(Phone.parse('07700 900123', 'AE').switched, true);
+  assert.deepEqual(parse('7700 900123', 'AE'), UK);
+  assert.deepEqual(parse('07700 900123', 'US'), UK); // +1 has no trunk 0, so this is not a US number
+  assert.deepEqual(parse('971 50 123 4567', 'GB'), ['AE', '501234567', '50 123 4567', true]); // UAE code typed without the plus
+  for (const raw of ['07700' + ch(0x2013) + '900123', 'tel:+44 7700 900123', ch(0xFF0B) + '44 7700 900123', '050 123 4567']) {
+    assert.equal(Phone.parse(raw, 'GB').junk, false, raw);
+  }
+});
+
+test('a plus before a national number, and an extra trunk 0 after (0), are valid in a single parse', () => {
+  assert.deepEqual(parse('+07700 900123', 'GB'), UK);
+  assert.deepEqual(parse('+7700 900123', 'GB'), UK);
+  assert.deepEqual(parse('+44 (0)07700 900123', 'GB'), UK);
+  assert.deepEqual(parse('+44 07700 900123', 'GB'), UK);
+  assert.deepEqual(parse('+050 123 4567', 'AE'), ['AE', '501234567', '50 123 4567', true]);
+  assert.equal(Phone.parse('+7700 900123', 'GB').intl, false); // read as national, so the page shows it without the plus
+});
+
+test('invisible marks, odd spaces, minus signs and fullwidth or Arabic-Indic digits are stripped, not junk', () => {
+  assert.deepEqual(parse(ch(0x200F) + '07700' + ch(0xA0) + '900123' + ch(0x200B), 'GB'), UK); // RLM, NBSP, zero-width space
+  assert.deepEqual(parse(ch(0x202A) + '+44 7700 900123' + ch(0x202C, 0xFEFF), 'GB'), UK); // bidi embedding, BOM
+  assert.deepEqual(parse('07700' + ch(0x2212) + '900' + ch(0x2011) + '123', 'GB'), UK); // minus sign, non-breaking hyphen
+  assert.deepEqual(parse('07700' + ch(0x202F) + '900123', 'GB'), UK); // narrow NBSP
+  assert.deepEqual(parse(ch(0xFF10, 0xFF17) + '700 900123', 'GB'), UK); // fullwidth digits
+  assert.deepEqual(parse(ch(0xFF08) + '07700' + ch(0xFF09) + ' 900123', 'GB'), UK); // fullwidth brackets
+  assert.deepEqual(parse(ch(0x0660, 0x0665, 0x0660) + ' 123 4567', 'AE'), ['AE', '501234567', '50 123 4567', true]); // Arabic-Indic
+  assert.deepEqual(parse('TEL: //+44 7700 900123', 'GB'), UK);
+  assert.equal(Phone.clean(' tel:+44' + ch(0xA0) + '7700' + ch(0x2013) + '900123 '), '+44 7700-900123');
+});
+
+test('formats that already passed keep passing', () => {
+  for (const raw of ['07700900123', '07700 900123', '  07700 900123  ', '\t07700 900123\n', '+44 7700 900123', '+44 (0)7700 900123', '+44(0)7700900123',
+    '0044 7700 900123', '0044 (0)7700 900123', '00 44 7700 900123', '07700-900-123', '(07700) 900123', '+44-7700-900123',
+    '44 7700 900123', '7700900123', '07700.900.123', '07700/900123']) {
+    assert.deepEqual(parse(raw, 'GB'), UK, raw);
+    assert.equal(Phone.parse(raw, 'AE').cc, 'GB', 'with the UAE picked: ' + raw);
+    assert.equal(Phone.parse(raw, 'AE').valid, true, 'with the UAE picked: ' + raw);
+  }
+});
+
+test('still refused: letters, a plus in the middle, unknown codes, wrong lengths', () => {
+  for (const [raw, cc] of [['call me', 'GB'], ['7911 l23456', 'GB'], ['DROP TABLE', 'GB'], ['07700 +900123', 'GB'], ['tel:', 'GB'], [ch(0x200B), 'GB'],
+    ['+999 1234 5678', 'GB'], ['7700 90012', 'GB'], ['07700 9001234', 'GB'], ['+44 7700 9001234', 'GB'], ['+4', 'GB'], ['050 123 456', 'GB'], ['123', 'AE']]) {
+    assert.equal(Phone.parse(raw, cc).valid, false, raw);
+  }
+  assert.equal(Phone.parse('07700 +900123', 'GB').junk, true);
+  assert.equal(Phone.parse('+44 7700 9001234', 'AE').cc, 'GB'); // clearly +44: the picker follows even though the length is wrong
+  assert.equal(Phone.parse('+4', 'GB').matched, false);
+});
+
+test('the API normalise() reads the same formats (the server requires register-phone.js)', () => {
+  const n = (cc, dial, phone) => Phone.normalise(cc, dial, phone);
+  const ok = { ok: true, cc: 'GB', dial: '+44', national: '7700900123', display: '+44 7700 900123' };
+  for (const raw of ['07700' + ch(0x2013) + '900123', '07700' + ch(0x2014) + '900123', 'tel:+44 7700 900123', 'tel:07700900123', ch(0xFF0B) + '44 7700 900123',
+    '+07700 900123', '+7700 900123', '+44 (0)07700 900123', '07700900123', ' 07700 900123 ', '+44 (0)7700 900123', '0044 7700 900123', '00 44 7700 900123',
+    '07700-900-123', '(07700) 900123', '+44-7700-900123', '44 7700 900123', '7700900123', ch(0x200F) + '07700' + ch(0xA0) + '900123']) {
+    assert.deepEqual(n('GB', '+44', raw), ok, raw);
+  }
+  assert.deepEqual(n('AE', '+971', '07700 900123'), ok);
+  assert.deepEqual(n('GB', '+44', '050 123 4567'), { ok: true, cc: 'AE', dial: '+971', national: '501234567', display: '+971 50 123 4567' });
+  assert.deepEqual(n('GB', '+44', 'call me'), { ok: false });
+  assert.deepEqual(n('GB', '+44', '  '), { ok: false });
+  // and the CRM gets the clean number, never the raw text
+  const p = (d) => buildPayload({ id: 'x', data: { ...FORM, ...d } }).phone;
+  assert.equal(p({ cc: 'GB', dial: '+44', phone: 'tel:+44 7700 900123' }), '+44 7700 900123');
+  assert.equal(p({ cc: 'AE', dial: '+971', phone: '07700' + ch(0x2013) + '900123' }), '+44 7700 900123');
+  assert.equal(check({ ...FORM, phone: '07700' + ch(0x2013) + '900123' }), null);
 });
 
 test('picker: "Country +code" labels, UK, UAE and US first then A to Z; default from the browser, else UK', () => {
@@ -196,12 +282,45 @@ test('register.js validates like the server', () => {
   assert.deepEqual(Form.validate(FORM), {});
   assert.deepEqual(Object.keys(Form.validate({ ctype: 'company', cc: 'GB' })), ['name', 'email', 'company', 'phone']);
   assert.deepEqual(Form.validate({ ...FORM, ctype: 'individual', company: '' }), {});
-  assert.equal(Form.validate({ ...FORM, phone: '7911 12345' }).phone, 'Enter a valid UK mobile number (10 digits after +44)');
-  assert.equal(Form.validate({ ...FORM, phone: '' }).phone, 'Enter your mobile number');
-  assert.equal(Form.validate({ ...FORM, email: 'a@b' }).email, 'Enter a valid email address');
+  assert.equal(Form.validate({ ...FORM, phone: '7911 12345' }).phone, Phone.errorText('GB'));
+  assert.equal(Form.validate({ ...FORM, cc: 'AE', dial: '+971', phone: '50 123 456' }).phone, Phone.errorText('AE'));
+  assert.equal(Form.validate({ ...FORM, phone: '' }).phone, 'Enter your mobile number, for example 07700 900123');
+  assert.equal(Form.validate({ ...FORM, phone: '   ' }).phone, 'Enter your mobile number, for example 07700 900123');
+  assert.equal(Form.validate({ ...FORM, name: '  ' }).name, 'Enter your name');
+  assert.equal(Form.validate({ ...FORM, email: 'a@b' }).email, 'Enter a full email address, for example name@company.com');
+  assert.equal(Form.validate({ ...FORM, email: '' }).email, 'Enter a full email address, for example name@company.com');
   for (const d of [FORM, { ...FORM, ctype: 'individual', company: '' }, { ...FORM, company: '' }, { ...FORM, phone: '123' }, { ...FORM, email: '' }]) {
     assert.equal(Object.keys(Form.validate(d)).length === 0, check(d) === null, JSON.stringify(d));
   }
+});
+
+test('step 1 passes for the everyday answers that must not be refused, on the page and on the server', () => {
+  const S = { ctype: 'individual', name: 'Seb', email: 'seb@example.com', cc: 'GB', dial: '+44', phone: '07700 900123', company: '' };
+  const cases = [
+    { name: 'Sebastián O\'Brien ' }, // accent, apostrophe, trailing space
+    { name: 'Seb' }, // one word
+    { email: '  SEB@EXAMPLE.COM ' }, // upper case with spaces
+    { phone: '07700' + ch(0x2013) + '900123' }, { phone: '07700' + ch(0x2014) + '900123' }, { phone: 'tel:+44 7700 900123' }, { phone: 'tel:07700900123' },
+    { phone: ch(0xFF0B) + '44 7700 900123' }, { phone: '050 123 4567' }, { cc: 'AE', dial: '+971', phone: '07700 900123' },
+    { phone: '+07700 900123' }, { phone: '+7700 900123' }, { phone: '+44 (0)07700 900123' },
+    { phone: '07700900123' }, { phone: ' 07700 900123 ' }, { phone: '+44 7700 900123' }, { phone: '+44 (0)7700 900123' }, { phone: '+44(0)7700900123' },
+    { phone: '0044 7700 900123' }, { phone: '0044 (0)7700 900123' }, { phone: '00 44 7700 900123' }, { phone: '07700-900-123' }, { phone: '(07700) 900123' },
+    { phone: '+44-7700-900123' }, { phone: '44 7700 900123' }, { phone: '7700900123' },
+  ];
+  for (const c of cases) {
+    const d = { ...S, ...c };
+    assert.deepEqual(Form.validateContact(d), {}, JSON.stringify(c));
+    assert.deepEqual(Form.validate(d), {}, JSON.stringify(c));
+    assert.equal(check(Form.contactOf(d)), null, 'server: ' + JSON.stringify(c));
+  }
+  assert.deepEqual(Form.contactOf({ ...S, name: ' Sebastián O\'Brien ', email: ' SEB@EXAMPLE.COM ' }).name, 'Sebastián O\'Brien');
+});
+
+test('register.html: a plain phone hint says how to type a UK mobile, and a formatted international number fits', () => {
+  const html = require('fs').readFileSync(require('path').join(__dirname, '..', '..', 'register.html'), 'utf8');
+  assert.match(html, /<p class="rg-hint" id="h-phone">For WhatsApp or a quick call\. A UK mobile can start with 07, \+44 or 0044\. Spaces, brackets and dashes are fine\.<\/p>/);
+  const max = Number(/id="f-phone"[^>]*maxlength="(\d+)"/.exec(html)[1]);
+  for (const raw of ['tel:+44 (0)7700 900 123', '00 44 (0) 7700 900 123', '+971 (0)50 123 4567']) assert.ok(raw.length <= max, raw);
 });
 
 test('helpers DATA still goes through (older records without ctype are companies)', () => {
