@@ -12,7 +12,7 @@ Static site (no build step) plus a small registration backend, deployed on Verce
   `START_URL` in `site.js` is that pack's entry, kept for later and not used by the site.
   Phone rules (country codes, lengths, parsing of +44 / 0044 numbers) are in `register-phone.js`, shared with the API.
 - `/registrations` (on Azure; `/admin` on Vercel) — team view of earlier registrations (needs the admin key)
-- Contact: one route, "Speak to us" — WhatsApp +44 7851 304190, support@delta-bridge.io, +44 7851 304 190.
+- Contact: one route, "Speak to us" — WhatsApp +44 7851 304190, support@delta-bridge.io, +44 20 4578 6203.
 
 ## One-time setup in Vercel (needed before registrations are stored)
 1. Project → **Storage** → **Create** → **Blob**. Choose **Private** access. Connect it to this project (all environments).

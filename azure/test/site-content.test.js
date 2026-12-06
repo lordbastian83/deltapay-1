@@ -9,7 +9,7 @@ const repo = path.resolve(__dirname, '..', '..');
 const read = (f) => fs.readFileSync(path.join(repo, f), 'utf8');
 const START = 'https://delta.vaultmoney.io/brand/deltabridge/portal/start.html';
 const PAGES = ['index.html', 'platform.html', 'team.html', 'contact.html', 'terms.html', 'privacy.html'];
-const WA = 'https://wa.me/447851304190', MAIL = 'mailto:support@delta-bridge.io', TEL = 'tel:+447851304190', CAL = 'https://calendly.com/delta-bridge/15-min-discovery-call';
+const WA = 'https://wa.me/447851304190', MAIL = 'mailto:support@delta-bridge.io', TEL = 'tel:+442045786203', CAL = 'https://calendly.com/delta-bridge/15-min-discovery-call';
 const anchors = (html) => [...html.matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a>/g)].map((m) => ({ attrs: m[1], text: m[2].replace(/<[^>]+>/g, '').trim() }));
 const BANNED = /Delta Pay|crypto|not a bank|regulated partners|white[ -]label|cross-border|Vault ?Money|instant|guarantee|\bregulated\b|account manager/i;
 
@@ -237,7 +237,7 @@ test('Speak to us: Book a call, WhatsApp, email and phone on the contact page an
   assert.ok(contact.includes('<div class="speak" id="speak"><h2>Speak to us</h2>'));
   const links = anchors(block.slice(0, block.indexOf('</div></div>') + 12));
   assert.deepEqual(links.map((a) => a.attrs.match(/href="([^"]+)"/)[1]), [CAL, WA, MAIL, TEL]);
-  assert.deepEqual(links.map((a) => a.text), ['Book a call15-minute discovery call', 'WhatsApp+44 7851 304190', 'Emailsupport@delta-bridge.io', 'Phone+44 7851 304 190']);
+  assert.deepEqual(links.map((a) => a.text), ['Book a call15-minute discovery call', 'WhatsApp+44 7851 304190', 'Emailsupport@delta-bridge.io', 'Phone+44 20 4578 6203']);
   for (const a of links.filter((x) => (x.attrs.match(/href="([^"]+)"/) || [])[1] === CAL)) {
     assert.match(a.attrs, /target="_blank"/);
     assert.match(a.attrs, /rel="noopener"/);
@@ -246,7 +246,7 @@ test('Speak to us: Book a call, WhatsApp, email and phone on the contact page an
     const html = read(f);
     const footer = html.slice(html.indexOf('<footer>'));
     assert.ok(footer.includes('<h4>Speak to us</h4>'), f);
-    for (const [href, text] of [[WA, 'WhatsApp +44 7851 304190'], [MAIL, 'support@delta-bridge.io'], [TEL, '+44 7851 304 190']]) {
+    for (const [href, text] of [[WA, 'WhatsApp +44 7851 304190'], [MAIL, 'support@delta-bridge.io'], [TEL, '+44 20 4578 6203']]) {
       assert.ok(footer.includes(`href="${href}"`) && footer.includes(`>${text}</a>`), `${f}: ${href}`);
     }
     assert.ok(html.includes(`<a class="btn sm line" href="${CAL}" target="_blank" rel="noopener">Book a call</a>`), f + ': header Book a call');
