@@ -75,9 +75,26 @@ function phoneOf(d) {
   return p.ok ? t(p.display, 50) : '';
 }
 
-// Maps a stored registration record to the CRM intake body. Returns null if the company (for an individual, the
-// name) or a valid email is missing.
+// A partial lead (rec.partial, from /register's Continue): the contact details only, marked partial: true, with the
+// same WebsiteLeads id line the completing Send will carry, so the CRM upserts one lead. No company is invented: it is
+// sent only if the visitor typed one. Returns null without a name or a valid email.
+function buildPartialPayload(rec) {
+  const d = rec.data || {};
+  const email = t(d.email, 200), name = t(d.name, 200);
+  if (!name || !EMAIL_RE.test(email)) return null;
+  const out = { ctype: isIndividual(d) ? 'individual' : 'corporate', name, email, phone: phoneOf(d) };
+  if (t(d.company, 200)) out.company = t(d.company, 200);
+  // Only the reference and the id line: step 2 answers that may linger on the record are not part of a contact lead.
+  out.notes = notes({ id: rec.id, reference: rec.reference, data: {} });
+  out.partial = true;
+  out.website2 = '';
+  return out;
+}
+
+// Maps a stored registration record to the CRM intake body. A partial record gives the contact-only body above.
+// Otherwise (a completing Send) returns null if the company (for an individual, the name) or a valid email is missing.
 function buildPayload(rec) {
+  if (rec.partial === true) return buildPartialPayload(rec);
   const d = rec.data || {};
   const company = companyOf(d), email = t(d.email, 200);
   if (!company || !EMAIL_RE.test(email)) return null;
@@ -102,7 +119,7 @@ const keyOk = (env) => typeof env.DELTAPAY_INTAKE_KEY === 'string' && env.DELTAP
 async function forward(rec, { env, headers = {}, fetchImpl = fetch }) {
   if (!keyOk(env)) return { ok: false, http: 503, body: { error: 'intake_not_configured' } };
   const payload = buildPayload(rec);
-  if (!payload) return { ok: false, http: 400, body: { error: 'company_and_email_required' } };
+  if (!payload) return { ok: false, http: 400, body: { error: rec.partial === true ? 'contact_required' : 'company_and_email_required' } };
 
   const h = { 'Content-Type': 'application/json', 'x-delta-intake-key': env.DELTAPAY_INTAKE_KEY };
   const ip = clientIp(headers);
@@ -121,6 +138,7 @@ async function forward(rec, { env, headers = {}, fetchImpl = fetch }) {
   if (r.status >= 200 && r.status < 300) {
     const body = { ok: true };
     if (j.duplicate) body.duplicate = true;
+    if (j.updated) body.updated = true; // the CRM upserts on the WebsiteLeads id: a repeat id updates the same lead
     if (j.dryRun) body.dryRun = true;
     return { ok: true, http: 200, upstream: r.status, body };
   }
