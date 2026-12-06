@@ -1,0 +1,93 @@
+/* Delta Bridge cards pages (/cards, /cards/fees, /cards/apply, /cards/portal). Loads after styles.css. */
+
+/* dark hero, white headline, one gold phrase */
+.hero.chero{padding:72px 0 88px}
+.chero .wrap.single{display:block}
+.chero .wrap.single .hero-copy{max-width:760px}
+.chero .eyebrow{color:var(--fog)}
+.chero .tlink,.ctadark .tlink{color:var(--tint)}
+.chero .tlink:hover{color:#fff}
+.chero .exit{color:var(--fog)}
+.chero .exit .mono{color:#fff}
+.chero .exit a{color:var(--tint);text-decoration:underline;text-underline-offset:3px}
+.chero h1{font-size:clamp(42px,5.2vw,64px);color:#fff}
+.gold{color:#E6B84A;font-style:normal}
+.ctadark h2{color:#fff}
+.ctadark{border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.ledger .cap{color:var(--graphite)}
+
+/* hero visual: one card on a plain ledger */
+.cardstage{position:relative;width:100%;max-width:520px;justify-self:end;padding:0 0 0 0}
+.cardart{position:relative;z-index:1;aspect-ratio:1.586;width:100%;max-width:420px;background:#1A1C21;border:1px solid var(--slate);color:#fff;border-radius:16px;padding:28px;display:flex;flex-direction:column;justify-content:space-between;box-shadow:var(--shadow)}
+.cardart .row{display:flex;justify-content:space-between;align-items:flex-start}
+.cardart .logo{--fs:20px;color:#fff}
+.cardart .kind{font-family:var(--mono);font-size:12px;letter-spacing:.04em;color:var(--fog)}
+.cardart .chip{width:40px;height:30px;border-radius:6px;background:linear-gradient(135deg,#C9CBD0,#9A9EA6);opacity:.9}
+.cardart .pan{font-family:var(--mono);font-size:18px;letter-spacing:.14em;font-variant-numeric:tabular-nums}
+.cardart .scheme{height:28px;width:auto}
+.cardart .foot{display:flex;justify-content:space-between;align-items:flex-end}
+.cardart .holder{font-family:var(--mono);font-size:12px;letter-spacing:.04em;color:var(--fog);margin-top:6px;display:block}
+.ledger{background:#fff;border:1px solid var(--mist);margin:-56px 0 0 72px;padding:72px 24px 12px;position:relative}
+.ledger .cap{font-family:var(--mono);font-size:11px;letter-spacing:.04em;text-transform:uppercase;color:var(--graphite);display:flex;justify-content:space-between;padding-bottom:12px;border-bottom:1px solid var(--mist)}
+.ledger .tx{display:flex;justify-content:space-between;gap:16px;padding:14px 0;border-bottom:1px solid var(--mist);font-size:15px}
+.ledger .tx:last-of-type{border-bottom:0}
+.ledger .tx span:last-child{font-family:var(--mono);font-size:14px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.ledger .tx .in{color:var(--pos)}
+.ledger .sample{font-size:12px;color:var(--graphite);padding:4px 0 8px}
+
+/* headline figures */
+.cfig{padding:88px 0 96px}
+.feebody{padding-top:72px}
+.steps.s3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.faq a,.fnotes a{color:var(--blue)}
+.faq a:hover,.fnotes a:hover{text-decoration:underline}
+.cfig .grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:32px;border-top:1px solid var(--ink);padding-top:28px}
+.cfig b{display:block;font-weight:300;font-size:clamp(40px,5vw,56px);letter-spacing:-.03em;line-height:1;font-variant-numeric:tabular-nums}
+.cfig .l{display:block;margin-top:12px;font-weight:500;font-size:16px}
+.cfig .n{display:block;font-size:15px;color:var(--graphite)}
+
+/* fee tables */
+.fees{display:flex;flex-direction:column;gap:56px}
+.fgroup{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);gap:64px;border-top:1px solid var(--ink);padding-top:28px}
+.fgroup h2{font-size:clamp(26px,2.6vw,34px);letter-spacing:-.02em}
+.fgroup .gnote{margin-top:12px;font-size:15px;color:var(--graphite);max-width:26em}
+.fgroup dl{margin:0}
+.fgroup .r{display:flex;justify-content:space-between;align-items:baseline;gap:24px;padding:16px 0;border-bottom:1px solid var(--mist)}
+.fgroup .r:first-child{padding-top:0}
+.fgroup dt{font-size:16px;color:var(--ink)}
+.fgroup dd{margin:0;text-align:right;font-family:var(--mono);font-size:16px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.fnotes{display:flex;flex-direction:column;gap:8px;font-size:14px;color:var(--graphite);margin-top:8px}
+.blocked{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:0 32px}
+.blocked li{padding:14px 0;border-bottom:1px solid var(--mist);font-size:16px}
+
+/* handoff panels (apply, portal) */
+.hand{background:#fff;border:1px solid var(--mist);box-shadow:var(--shadow);padding:32px;display:flex;flex-direction:column;gap:20px;width:100%;max-width:520px;justify-self:end}
+.hand h2{font-size:22px;font-weight:400;letter-spacing:-.01em;line-height:1.2}
+.hand ol,.hand ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+.hand li{display:flex;gap:16px;padding:14px 0;border-bottom:1px solid var(--mist);font-size:16px}
+.hand li:last-child{border-bottom:0}
+.hand li b{font-family:var(--mono);font-weight:400;font-size:13px;color:var(--blue);padding-top:3px;min-width:24px}
+.exit{font-size:14px;color:var(--graphite);max-width:34em}
+.exit .mono{color:var(--ink)}
+.acts{display:flex;gap:16px;flex-wrap:wrap;align-items:center}
+
+@media (max-width:1040px){
+  .fgroup{grid-template-columns:1fr;gap:20px}
+  .cardstage,.hand{justify-self:start}
+}
+@media (max-width:820px){
+  .steps.s3{grid-template-columns:1fr;gap:28px}
+  .hero.chero{padding:48px 0 64px}
+  .cfig .grid{grid-template-columns:1fr;gap:28px}
+  .blocked{grid-template-columns:1fr}
+}
+@media (max-width:560px){
+  .cardart{padding:20px}
+  .cardart .pan{font-size:15px}
+  .ledger{margin:-48px 0 0 24px;padding:60px 16px 8px}
+  .hand{padding:24px}
+}
+
+/* white panels inside the dark hero keep ink text */
+.chero .ledger,.chero .hand{color:var(--ink)}
+.chero .hand li b{color:var(--blue)}
