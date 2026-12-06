@@ -17,10 +17,15 @@
   var HELP = 'We could not send your details just now. Your answers are still here: try again, or email support@delta-bridge.io or message us on WhatsApp +44 7851 304190.';
   var SAVE_HELP = 'We could not save your details just now. Try again, or message us on WhatsApp +44 7851 304190.';
   var BUSY = 'Too many tries in a short time. Wait a minute and try again, or message us on WhatsApp +44 7851 304190.';
+<<<<<<< HEAD
   var MSG = { name: 'Enter your full name', email: 'Enter a valid email address', company: 'Enter your company name', phoneEmpty: 'Enter your mobile number',
     plain: 'Use plain text only, with no links and no < or > signs' };
   // A name or company name the API refuses (400 plain_text_required): angle brackets, a script or data: scheme, a link.
   var NOT_PLAIN = /[<>]|\b(?:java|vb)script\s*:|\bdata:\S|:\/\//i;
+=======
+  var MSG = { name: 'Enter your name', email: 'Enter a full email address, for example name@company.com', company: 'Enter your company name',
+    phoneEmpty: 'Enter your mobile number, for example 07700 900123' };
+>>>>>>> origin/main
   var CONTACT_FIELDS = ['ctype', 'name', 'email', 'cc', 'dial', 'phone'];
 
   var trim = function (v) { return String(v == null ? '' : v).trim(); };
@@ -152,8 +157,8 @@
     var val = function (name) { var el = form.elements[name]; return el && typeof el.value === 'string' ? el.value : ''; };
     var checked = function (name) { var x = form.querySelector('input[name=' + name + ']:checked'); return x ? x.value : ''; };
     function read() {
-      var c = Phone.country(ccSel.value);
       var p = Phone.parse(tel.value, ccSel.value);
+      var c = Phone.country(p.valid ? p.cc : ccSel.value); // a valid number may have moved country (+44 ..., a UK mobile)
       var ctype = checked('ctype') || 'company';
       return {
         ctype: ctype, name: trim(val('name')), email: trim(val('email')), cc: c.cc, dial: c.dial,
@@ -214,7 +219,8 @@
     var focusField = function (f) { var el = inputOf(f); if (el && el.focus) el.focus(); };
     banner.addEventListener('click', function (e) { var b = e.target.closest('[data-go]'); if (b) focusField(b.getAttribute('data-go')); });
 
-    // phone: reads typed, pasted and autofilled numbers; "+44 ..." or "00 44 ..." moves the picker to that country
+    // phone: reads typed, pasted and autofilled numbers; "+44 ..." or "00 44 ..." moves the picker to that country, and so
+    // does a clear UK or UAE mobile typed with another country picked (Phone.parse says switched)
     function phoneInput() {
       var v = tel.value, p = Phone.parse(v, ccSel.value);
       var atEnd = tel.selectionStart == null || tel.selectionStart >= v.length;
@@ -223,13 +229,14 @@
         setCc(p.cc);
         tel.value = p.formatted;
       } else if (atEnd && !p.junk) {
+        if (p.valid && p.switched) setCc(p.cc);
         tel.value = (p.trunk ? '0' : '') + p.formatted; // keep a typed leading 0 visible until the field is left
       }
     }
     function phoneCheck() {
       var p = Phone.parse(tel.value, ccSel.value);
-      if (p.intl && p.matched) setCc(p.cc);
-      if (p.national && !p.junk) tel.value = p.formatted;
+      if ((p.intl && p.matched) || (p.valid && p.switched)) setCc(p.cc);
+      if (p.valid) tel.value = p.formatted; // an invalid number is left as typed, so it can be fixed
       if (!trim(tel.value)) showError('phone', touched.phone ? MSG.phoneEmpty : '');
       else showError('phone', p.valid ? '' : Phone.errorText(ccSel.value));
     }
