@@ -20,7 +20,13 @@ const ROUTES = [
   { url: 'cards/portal', file: 'cards-portal.html', h1: /Your card portal/ },
 ];
 // Cards pages and the files only they use. Brand and copy checks are scoped to these on purpose (not the whole site).
-const CARDS_FILES = [...ROUTES.map((r) => r.file), 'cards.css', 'cards-config.js', 'cards-fees-data.js', 'assets/scheme-mark.svg'];
+// The official Visa Brand Mark files, byte-for-byte as supplied by Visa (sha256 of the originals). Never edit them.
+const VISA_MARKS = {
+  'assets/visa-brand-mark-white.svg': 'e55eb945e3ef13a94cc4e0e5902b8e12743f8c8198ec7b974007acf7083eb0cf',
+  'assets/visa-brand-mark-blue.svg': 'eff70aaab94e01d4b1ae2271d2056078686667eb834e3efcdd7b10cc20350523',
+};
+const VISA_IMG = '<img class="scheme" src="/assets/visa-brand-mark-white.svg" alt="Visa">';
+const CARDS_FILES = [...ROUTES.map((r) => r.file), 'cards.css', 'cards-config.js', 'cards-fees-data.js', ...Object.keys(VISA_MARKS)];
 const textOf = (html) => html.replace(/<svg[\s\S]*?<\/svg>/g, '').replace(/<[^>]+>/g, ' ');
 
 test('the cards routes serve 200 with the right page', () => {
@@ -46,7 +52,8 @@ test('cards redirects and unknown paths', () => {
   assert.deepEqual([get('cards/portal.html').status, get('cards/portal.html').headers.Location], [308, '/cards/portal']);
   assert.equal(get('cards/nope').status, 404);
   assert.equal(get('cards/fees/x').status, 404);
-  for (const a of ['cards.css', 'cards-config.js', 'cards-fees-data.js', 'assets/scheme-mark.svg']) assert.equal(get(a).status, 200, a);
+  for (const a of ['cards.css', 'cards-config.js', 'cards-fees-data.js', ...Object.keys(VISA_MARKS)]) assert.equal(get(a).status, 200, a);
+  assert.equal(get('assets/scheme-mark.svg').status, 404, 'the typeset stand-in is retired');
 });
 
 test('the cards pages are noindex like the rest of the site, and the cards sub-navigation links all four public pages', () => {
@@ -71,15 +78,19 @@ test('the cards pages are noindex like the rest of the site, and the cards sub-n
   assert.equal(cfg.SUPPORT_EMAIL, 'support@delta-bridge.io');
 });
 
-test('header and footer on every cards page are the site ones, unchanged', () => {
+test('header and footer on every cards page are the site ones, with the payments tagline omitted', () => {
   const home = read('index.html');
   const footer = (s) => /<footer>[\s\S]*<\/footer>/.exec(s)[0];
   const ctas = (s) => /<div class="nav-cta">[\s\S]*?<\/div>/.exec(s)[0];
+  const TAGLINE = '<p>Stablecoins and local currency.<br>Both ways, with a person on the line.</p>';
+  assert.ok(footer(home).includes(TAGLINE), 'the rest of the site keeps the tagline');
   for (const r of ROUTES) {
-    const t = read(r.file);
-    assert.equal(lf(footer(t)), lf(footer(home)), r.file + ' footer');
-    assert.equal(lf(ctas(t)), lf(ctas(home)), r.file + ' header actions (Speak to us, Get started -> /register)');
-    assert.match(t, /<a href="\/cards" aria-current="page">Cards<\/a>/, r.file);
+    const page = read(r.file);
+    assert.equal(lf(footer(page)), lf(footer(home).replace(TAGLINE, '')), r.file + ' footer (payments tagline omitted)');
+    assert.ok(!footer(page).includes('Both ways, with a person on the line'), r.file);
+    assert.ok(footer(page).includes('Delta Bridge arranges payments between stablecoins and bank accounts'), r.file + ' legal line stays');
+    assert.equal(lf(ctas(page)), lf(ctas(home)), r.file + ' header actions (Speak to us, Get started -> /register)');
+    assert.match(page, /<a href="\/cards" aria-current="page">Cards<\/a>/, r.file);
   }
 });
 
@@ -141,11 +152,11 @@ test('copy check: contact address, one scheme logo, no decorative rule before la
   for (const r of ROUTES) {
     const t = read(r.file);
     assert.ok(!/support@(?!delta-bridge\.io)/.test(t), r.file);
-    assert.ok((t.match(/scheme-mark\.svg/g) || []).length <= 1, r.file + ' shows more than one scheme logo');
+    assert.ok((t.match(/visa-brand-mark-[a-z]+\.svg/g) || []).length <= 1, r.file + ' shows more than one scheme logo');
     // the only place a scheme is named is the alt text of the one mark
-    assert.ok(!/(mastercard|visa)/i.test(t.replace(/<svg[\s\S]*?<\/svg>/g, '').replace(/<img class="scheme" src="\/assets\/scheme-mark\.svg" alt="Visa">/g, '')), r.file + ' names a card scheme in text');
+    assert.ok(!/(mastercard|visa)/i.test(t.replace(/<svg[\s\S]*?<\/svg>/g, '').split(VISA_IMG).join('')), r.file + ' names a card scheme in text');
   }
-  assert.equal((read('cards.html').match(/<img class="scheme" src="\/assets\/scheme-mark\.svg" alt="Visa">/g) || []).length, 1);
+  assert.equal(read('cards.html').split(VISA_IMG).length - 1, 1);
   assert.match(read('cards-faq.html'), /support@delta-bridge\.io/);
   const css = read('cards.css');
   assert.ok(!/eyebrow[^{]*::(before|after)/.test(css), 'cards.css must not add a rule before eyebrow labels');
@@ -153,10 +164,63 @@ test('copy check: contact address, one scheme logo, no decorative rule before la
 
 test('card scheme: Visa only, one mark per card, no other scheme anywhere on the cards pages', () => {
   for (const f of CARDS_FILES) assert.ok(!/mastercard|maestro|amex|american express|unionpay|discover|#EB001B|#F79E1B|#FF5F00/i.test(read(f)), f + ' carries a non-Visa scheme mark or name');
-  const mark = read('assets/scheme-mark.svg');
-  assert.match(mark, /aria-label="Visa"/);
-  assert.equal((mark.match(/<svg\b/g) || []).length, 1);
+  for (const f of Object.keys(VISA_MARKS)) assert.equal((read(f).match(/<svg\b/g) || []).length, 1, f);
   assert.equal((read('cards.html').match(/class="scheme"/g) || []).length, 1, 'one scheme mark on the one card');
+});
+
+// Every file in the repo a visitor can be served, or that documents the site (no node_modules, build output or tests).
+const SITE_FILES = (() => {
+  const out = [];
+  const walk = (d) => {
+    for (const e of fs.readdirSync(path.join(root, d), { withFileTypes: true })) {
+      const rel = d ? d + '/' + e.name : e.name;
+      if (e.isDirectory()) { if (!/^(\.git|node_modules|public|test)$/.test(e.name)) walk(rel); }
+      else if (/\.(html|css|js|svg|md|json)$/.test(e.name) && e.name !== 'package-lock.json') out.push(rel);
+    }
+  };
+  walk('');
+  return out;
+})();
+
+test('Visa: the official Brand Mark files are served unaltered (byte-identical to the Visa originals)', () => {
+  const crypto = require('crypto');
+  for (const [f, sha] of Object.entries(VISA_MARKS)) {
+    const bytes = fs.readFileSync(path.join(root, f));
+    assert.equal(crypto.createHash('sha256').update(bytes).digest('hex'), sha, f + ' must be the official file, byte for byte');
+    const res = get(f);
+    assert.equal(res.status, 200, f);
+    assert.match(res.headers['Content-Type'], /^image\/svg\+xml/, f);
+    assert.ok(res.buffer.equals(bytes), f + ' is served as stored');
+  }
+  // White on the ink card mock; Blue is kept for paper surfaces
+  assert.ok(read('cards.html').includes(VISA_IMG));
+  assert.match(read('assets/visa-brand-mark-white.svg'), /fill: #fff;/);
+  assert.match(read('assets/visa-brand-mark-blue.svg'), /fill: #1434cb;/);
+});
+
+test('Visa: every mark has alt="Visa", no typeset stand-in or old asset remains, no lockup, no effects on the mark', () => {
+  let marks = 0;
+  for (const f of SITE_FILES) {
+    const t = read(f);
+    for (const m of t.matchAll(/<img\b[^>]*visa-brand-mark[^>]*>/gi)) { marks++; assert.match(m[0], /\balt="Visa"/, f + ': ' + m[0]); }
+    assert.ok(!/scheme-mark/.test(t), f + ' still references the retired scheme-mark.svg');
+    assert.ok(!/<text\b[^>]*>\s*VISA\s*<\/text>/i.test(t), f + ' has a typeset VISA stand-in');
+    assert.ok(!/\bVISA\b/.test(t), f + ' has an upper-case VISA stand-in');
+    assert.ok(!/enabled by visa/i.test(t), f + ' uses the Enabled by Visa lockup');
+    assert.ok(!/mastercard|maestro/i.test(t), f + ' names another card scheme');
+  }
+  assert.equal(marks, 1, 'one Visa mark on the site: the card mock on /cards');
+  for (const f of fs.readdirSync(path.join(root, 'assets'))) {
+    if (/\.svg$/i.test(f)) assert.ok(VISA_MARKS['assets/' + f], 'assets/' + f + ' is not an official Visa file');
+  }
+  const css = read('cards.css').replace(/\/\*[\s\S]*?\*\//g, '');
+  const rule = /\.cardart \.scheme\{([^}]*)\}/.exec(css);
+  assert.ok(rule, 'cards.css styles the mark');
+  assert.match(rule[1], /height:48px/, '48px artboard so the visible wordmark is at least 23px');
+  assert.match(rule[1], /width:auto/, 'width follows the viewBox, no distortion');
+  assert.match(rule[1], /max-width:none/, 'never squeezed by img{max-width:100%}');
+  assert.doesNotMatch(rule[1], /margin:/, 'clear space is the official uncropped artboard padding (~0.5x of the visible wordmark); no extra CSS margin');
+  assert.ok(!/\.scheme[^{]*\{[^}]*(filter|shadow|outline|opacity|mix-blend|transform|object-fit)/.test(css), 'no effects on the mark');
 });
 
 test('style rules: one upright .hl phrase per heading, none on the blue band, no italic, no label rule', () => {
@@ -224,11 +288,19 @@ test('programme off (env unset): every Order / portal CTA is Coming soon with no
       // nothing posts anywhere
       assert.ok(!/<form\b|\baction=|fetch\(|XMLHttpRequest|\/api\/contact|vaultmoney\.io/i.test(html), r.url + ' has a form or an endpoint');
       const spans = html.match(/<span [^>]*\bdata-cta="[^"]*"[^>]*>[^<]*<\/span>/g) || [];
-      assert.ok(spans.length >= 1, r.url + ' has a Coming soon CTA');
-      for (const s of spans) {
+      const soon = spans.filter((s) => !/\bdata-when="on"/.test(s));
+      const door = spans.filter((s) => /\bdata-when="on"/.test(s));
+      assert.ok(soon.length >= 1, r.url + ' has a Coming soon CTA');
+      for (const s of soon) {
         assert.match(s, /class="[^"]*\bsoon\b/); assert.match(s, /aria-disabled="true"/); assert.match(s, />[^<]*Coming soon<\/span>$/);
         assert.ok(!/\shref=/.test(s), s);
       }
+      for (const s of door) {
+        assert.match(s, /\bhidden\b/);
+        assert.match(s, /data-href="\/cards\/portal"/);
+        assert.doesNotMatch(s, /Coming soon|\shref=/);
+      }
+      assert.doesNotMatch(html, /Card portal · Coming soon/);
     }
   }
   // Coming soon uses the real button classes: .btn.accent on heroes and page blocks, .btn.white on the blue band
@@ -241,7 +313,8 @@ test('programme off (env unset): every Order / portal CTA is Coming soon with no
   }
   const n = (f, re) => (read(f).match(re) || []).length;
   assert.equal(n('cards.html', /data-cta="Order your card"/g), 3, '/cards hero, order block and closing band');
-  assert.equal(n('cards.html', /data-cta="Already have a card\? Open the card portal"/g), 1, '/cards portal link');
+  assert.equal(n('cards.html', /data-cta="Already have a card\? Open the card portal"/g), 1, '/cards portal side door');
+  assert.equal(n('cards-apply.html', /data-cta="Already have a card\? Open the card portal"/g), 1, '/cards/apply portal side door');
   for (const f of ['cards-fees.html', 'cards-how-it-works.html', 'cards-faq.html']) assert.equal(n(f, /data-cta="Order your card"/g), 2, f + ' hero and closing band');
   // the fee and about links stay real links
   const cards = read('cards.html');

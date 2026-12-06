@@ -1,0 +1,3 @@
+# Official Visa Brand Mark files: keep byte-identical to the Visa originals (no CRLF conversion on any platform).
+assets/visa-brand-mark-white.svg -text
+assets/visa-brand-mark-blue.svg -text

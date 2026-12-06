@@ -3,7 +3,9 @@
 //
 // The committed HTML is the programme-OFF state: every "Order your card" / "Open the card portal" CTA is a
 // non-clickable <span class="... soon" role="link" aria-disabled="true"> that reads "Coming soon" and carries
-// the real link in data-href and its label in data-cta. Paragraphs and closing-band headlines (<p>, <h2>) only
+// the real link in data-href and its label in data-cta. The "Already have a card? Open the card portal" side
+// door is committed as a hidden <span data-when="on"> (no Coming soon label) so each page shows one Coming
+// soon until the flag is on, when render() turns it into the original tlink. Paragraphs and closing-band headlines (<p>, <h2>) only
 // true while the programme is open are committed with data-when="on" hidden; those only true while it is closed
 // carry data-when="off" (for example "The card is coming soon." on the closing bands).
 //
