@@ -212,10 +212,10 @@ test('Visa: every mark has alt="Visa", no typeset stand-in or old asset remains,
   const css = read('cards.css').replace(/\/\*[\s\S]*?\*\//g, '');
   const rule = /\.cardart \.scheme\{([^}]*)\}/.exec(css);
   assert.ok(rule, 'cards.css styles the mark');
-  assert.match(rule[1], /height:28px/, 'at least 23px tall');
+  assert.match(rule[1], /height:48px/, '48px artboard so the visible wordmark is at least 23px');
   assert.match(rule[1], /width:auto/, 'width follows the viewBox, no distortion');
   assert.match(rule[1], /max-width:none/, 'never squeezed by img{max-width:100%}');
-  assert.match(rule[1], /margin:14px 0 0 14px/, '0.5x clear space towards card content');
+  assert.doesNotMatch(rule[1], /margin:/, 'clear space is the official uncropped artboard padding (~0.5x of the visible wordmark); no extra CSS margin');
   assert.ok(!/\.scheme[^{]*\{[^}]*(filter|shadow|outline|opacity|mix-blend|transform|object-fit)/.test(css), 'no effects on the mark');
 });
 
