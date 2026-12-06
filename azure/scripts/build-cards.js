@@ -36,7 +36,10 @@ function render(name, html) {
     out = out.replace(re, (m, a, b) => (k === 'updated' || k === 'floor') ? a + fn() + b : a + '\n' + fn() + '\n' + b);
   }
   const urls = { apply: CONFIG.APPLY_URL, portal: CONFIG.PORTAL_URL };
-  out = out.replace(/(<a [^>]*data-crm="(apply|portal)"[^>]*href=")[^"]*(")/g, (m, a, which, z) => a + esc(urls[which]) + z);
+  out = out.replace(/(<a [^>]*data-crm="(apply|portal)"[^>]*\shref=")[^"]*(")/g, (m, a, which, z) => a + esc(urls[which]) + z);
+  // While the card programme is off the CRM buttons are "Coming soon" spans that keep their link in data-href
+  // (azure/src/lib/card-programme.js turns them back into links at request time when the flag is on).
+  out = out.replace(/(<span [^>]*data-crm="(apply|portal)"[^>]*data-href=")[^"]*(")/g, (m, a, which, z) => a + esc(urls[which]) + z);
   return out;
 }
 

@@ -1,34 +1,40 @@
-/* Delta Bridge cards pages (/cards, /cards/fees, /cards/apply, /cards/portal). Loads after styles.css. */
+/* Delta Bridge cards pages (/cards, /cards/fees, /cards/apply, /cards/portal). Loads after styles.css.
+   Uses the :root tokens in styles.css only: no second palette, no gold. */
 
-/* dark hero, white headline, one gold phrase */
-.hero.chero{padding:72px 0 88px}
+/* Scroll reveal: site.js hides section heads, steps and FAQ items below the fold (.rvl.pre) until they scroll in.
+   On the cards pages that content is the page, so it is always shown: a capture that does not scroll, or a reader
+   who jumps down, never sees an empty band. The rest of the site keeps the reveal (this file loads on cards pages only). */
+.rvl.pre{opacity:1;transform:none}
+
+/* hero on paper, like the home, team and contact pages; one upright accent phrase per headline */
 .chero .wrap.single{display:block}
 .chero .wrap.single .hero-copy{max-width:760px}
-.chero .eyebrow{color:var(--fog)}
-.chero .tlink,.ctadark .tlink{color:var(--tint)}
-.chero .tlink:hover{color:#fff}
-.chero .exit{color:var(--fog)}
-.chero .exit .mono{color:#fff}
-.chero .exit a{color:var(--tint);text-decoration:underline;text-underline-offset:3px}
-.chero h1{font-size:clamp(42px,5.2vw,64px);color:#fff}
-.gold{color:#E6B84A;font-style:normal}
-.ctadark h2{color:#fff}
-.ctadark{border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
-.ledger .cap{color:var(--graphite)}
+.gold{color:var(--blue);font-style:normal}
+.dark .gold{color:var(--tint)}
+.ctadark{border-bottom:1px solid var(--line)}
+
+/* Coming soon: the card CTAs while the card programme is off (azure/src/lib/card-programme.js turns them back into links) */
+.soon{cursor:default;user-select:none}
+.btn.soon,.btn.soon:hover{background:#fff;border-color:var(--mist);color:var(--graphite)}
+.btn.soon::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--fog)}
+.dark .btn.soon,.dark .btn.soon:hover{background:transparent;border-color:var(--slate);color:var(--fog)}
+.dark .btn.soon::before{background:var(--slate)}
+.tlink.soon{color:var(--graphite);font-weight:400}
+.dark .tlink.soon{color:var(--fog)}
 
 /* hero visual: one card on a plain ledger */
-.cardstage{position:relative;width:100%;max-width:520px;justify-self:end;padding:0 0 0 0}
-.cardart{position:relative;z-index:1;aspect-ratio:1.586;width:100%;max-width:420px;background:#1A1C21;border:1px solid var(--slate);color:#fff;border-radius:16px;padding:28px;display:flex;flex-direction:column;justify-content:space-between;box-shadow:var(--shadow)}
+.cardstage{position:relative;width:100%;max-width:520px;justify-self:end}
+.cardart{position:relative;z-index:1;aspect-ratio:1.586;width:100%;max-width:420px;background:var(--ink);border:1px solid var(--slate);color:#fff;border-radius:16px;padding:28px;display:flex;flex-direction:column;justify-content:space-between;box-shadow:var(--shadow)}
 .cardart .row{display:flex;justify-content:space-between;align-items:flex-start}
 .cardart .logo{--fs:20px;color:#fff}
 .cardart .kind{font-family:var(--mono);font-size:12px;letter-spacing:.04em;color:var(--fog)}
-.cardart .chip{width:40px;height:30px;border-radius:6px;background:linear-gradient(135deg,#C9CBD0,#9A9EA6);opacity:.9}
+.cardart .chip{width:40px;height:32px;border-radius:6px;background:linear-gradient(135deg,var(--mist),var(--fog))}
 .cardart .pan{font-family:var(--mono);font-size:18px;letter-spacing:.14em;font-variant-numeric:tabular-nums}
 .cardart .scheme{height:28px;width:auto}
 .cardart .foot{display:flex;justify-content:space-between;align-items:flex-end}
-.cardart .holder{font-family:var(--mono);font-size:12px;letter-spacing:.04em;color:var(--fog);margin-top:6px;display:block}
+.cardart .holder{font-family:var(--mono);font-size:12px;letter-spacing:.04em;color:var(--fog);margin-top:8px;display:block}
 .ledger{background:#fff;border:1px solid var(--mist);margin:-56px 0 0 72px;padding:72px 24px 12px;position:relative}
-.ledger .cap{font-family:var(--mono);font-size:11px;letter-spacing:.04em;text-transform:uppercase;color:var(--graphite);display:flex;justify-content:space-between;padding-bottom:12px;border-bottom:1px solid var(--mist)}
+.ledger .cap{font-family:var(--mono);font-size:12px;letter-spacing:.04em;text-transform:uppercase;color:var(--graphite);display:flex;justify-content:space-between;padding-bottom:12px;border-bottom:1px solid var(--mist)}
 .ledger .tx{display:flex;justify-content:space-between;gap:16px;padding:14px 0;border-bottom:1px solid var(--mist);font-size:15px}
 .ledger .tx:last-of-type{border-bottom:0}
 .ledger .tx span:last-child{font-family:var(--mono);font-size:14px;font-variant-numeric:tabular-nums;white-space:nowrap}
@@ -36,7 +42,6 @@
 .ledger .sample{font-size:12px;color:var(--graphite);padding:4px 0 8px}
 
 /* headline figures */
-.cfig{padding:88px 0 96px}
 .feebody{padding-top:72px}
 .steps.s3{grid-template-columns:repeat(3,minmax(0,1fr))}
 .faq a,.fnotes a{color:var(--blue)}
@@ -66,9 +71,10 @@
 .hand ol,.hand ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
 .hand li{display:flex;gap:16px;padding:14px 0;border-bottom:1px solid var(--mist);font-size:16px}
 .hand li:last-child{border-bottom:0}
-.hand li b{font-family:var(--mono);font-weight:400;font-size:13px;color:var(--blue);padding-top:3px;min-width:24px}
+.hand li b{font-family:var(--mono);font-weight:400;font-size:13px;color:var(--blue);padding-top:4px;min-width:24px}
 .exit{font-size:14px;color:var(--graphite);max-width:34em}
-.exit .mono{color:var(--ink)}
+.exit .mono{font-family:var(--mono);color:var(--ink)}
+.exit a{color:var(--blue);text-decoration:underline;text-underline-offset:3px}
 .acts{display:flex;gap:16px;flex-wrap:wrap;align-items:center}
 
 @media (max-width:1040px){
@@ -77,7 +83,6 @@
 }
 @media (max-width:820px){
   .steps.s3{grid-template-columns:1fr;gap:28px}
-  .hero.chero{padding:48px 0 64px}
   .cfig .grid{grid-template-columns:1fr;gap:28px}
   .blocked{grid-template-columns:1fr}
 }
@@ -86,8 +91,5 @@
   .cardart .pan{font-size:15px}
   .ledger{margin:-48px 0 0 24px;padding:60px 16px 8px}
   .hand{padding:24px}
+  .acts .btn{width:100%}
 }
-
-/* white panels inside the dark hero keep ink text */
-.chero .ledger,.chero .hand{color:var(--ink)}
-.chero .hand li b{color:var(--blue)}
