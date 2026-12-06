@@ -10,13 +10,13 @@
   var STEPS = ['You', 'Company', 'Address', 'What you need', 'Payments', 'Ownership', 'Documents', 'Review'];
   function gate(msg) {
     out.hidden = true;
-    el.innerHTML = '<form class="gate"><h2>Team sign-in</h2><p class="lead" style="font-size:16px">Enter the admin key set in Vercel.</p><label class="f"><span>Admin key</span><input type="password" autocomplete="current-password" required></label>' + (msg ? '<div class="banner">' + msg + '</div>' : '') + '<button class="btn accent" type="submit">Open</button></form>';
+    el.innerHTML = '<form class="gate"><h2>Team sign-in</h2><p class="lead" style="font-size:16px">Enter the admin key.</p><label class="f"><span>Admin key</span><input type="password" autocomplete="current-password" required></label>' + (msg ? '<div class="banner">' + msg + '</div>' : '') + '<button class="btn accent" type="submit">Open</button></form>';
     el.querySelector('form').addEventListener('submit', function (e) { e.preventDefault(); key = el.querySelector('input').value; sessionStorage.setItem('db_admin', key); list(); });
   }
   function fail(j) {
     if (j._status === 401) return gate('That key wasn’t accepted.');
-    if (j.error === 'admin_not_configured') return gate('ADMIN_KEY isn’t set in Vercel yet.');
-    if (j.error === 'storage_not_configured') return gate('Storage isn’t connected in Vercel yet.');
+    if (j.error === 'admin_not_configured') return gate('The admin key isn’t set on the app yet.');
+    if (j.error === 'storage_not_configured') return gate('Storage isn’t connected on the app yet.');
     el.innerHTML = '<div class="banner">Something went wrong. Try again.</div>';
   }
   function list() {
