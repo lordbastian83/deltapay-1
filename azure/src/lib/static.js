@@ -10,7 +10,10 @@ const PAGES = new Set(['index', 'platform', 'team', 'contact', 'register', 'term
 const FILE_FOR = { registrations: 'admin.html' };
 // The cards pages live under /cards. They are flat files in the repo root (cards.html, cards-fees.html ...) so prepare-static copies
 // them with the rest, and the nested clean URLs map onto them here (and in vercel.json rewrites for the Vercel fallback).
-const CARDS = { 'cards': 'cards.html', 'cards/fees': 'cards-fees.html', 'cards/apply': 'cards-apply.html', 'cards/portal': 'cards-portal.html' };
+const CARDS = {
+  'cards': 'cards.html', 'cards/fees': 'cards-fees.html', 'cards/how-it-works': 'cards-how-it-works.html', 'cards/faq': 'cards-faq.html',
+  'cards/apply': 'cards-apply.html', 'cards/portal': 'cards-portal.html',
+};
 const CARDS_FILE = Object.fromEntries(Object.entries(CARDS).map(([url, file]) => [file, '/' + url]));
 const TYPES = {
   '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8',

@@ -1,13 +1,15 @@
-// The Delta card programme switch for the cards pages (/cards, /cards/fees, /cards/apply, /cards/portal).
+// The Delta card programme switch for the cards pages (/cards, /cards/fees, /cards/how-it-works, /cards/faq,
+// /cards/apply, /cards/portal).
 //
 // The committed HTML is the programme-OFF state: every "Order your card" / "Open the card portal" CTA is a
 // non-clickable <span class="... soon" role="link" aria-disabled="true"> that reads "Coming soon" and carries
-// the real link in data-href and its label in data-cta. Paragraphs only true while the programme is open are
-// committed with data-when="on" hidden; notes only true while it is closed carry data-when="off".
+// the real link in data-href and its label in data-cta. Paragraphs and closing-band headlines (<p>, <h2>) only
+// true while the programme is open are committed with data-when="on" hidden; those only true while it is closed
+// carry data-when="off" (for example "The card is coming soon." on the closing bands).
 //
 // src/lib/static.js calls render() on each cards page at request time. When CARD_PROGRAMME_ENABLED__DELTAPAY is
-// true/1/on/yes (any case) the spans become the original <a href> links, data-when="on" paragraphs are shown and
-// data-when="off" notes are dropped. Unset, empty or any other value: the page is served as committed (OFF).
+// true/1/on/yes (any case) the spans become the original <a href> links, data-when="on" elements are shown and
+// data-when="off" ones are dropped. Unset, empty or any other value: the page is served as committed (OFF).
 // The Vercel fallback serves the committed files as they are, so it is always OFF.
 const TRUTHY = /^(true|1|on|yes)$/i;
 
@@ -29,8 +31,8 @@ function render(html, on) {
       const crm = at['data-crm'] ? ' data-crm="' + at['data-crm'] + '"' : '';
       return '<a class="' + cls + '"' + crm + ' href="' + at['data-href'] + '">' + at['data-cta'] + (/\btlink\b/.test(cls) ? ' ' + ARROW : '') + '</a>';
     })
-    .replace(/<p [^>]*\bdata-when="off"[^>]*>[\s\S]*?<\/p>/g, '')
-    .replace(/(<p [^>]*\bdata-when="on")\s+hidden/g, '$1');
+    .replace(/<(p|h2) [^>]*\bdata-when="off"[^>]*>[\s\S]*?<\/\1>/g, '')
+    .replace(/(<(?:p|h2) [^>]*\bdata-when="on")\s+hidden/g, '$1');
 }
 
 module.exports = { enabled, render, TRUTHY };
