@@ -1,0 +1,81 @@
+# PREVIEW ONLY until Seb approves: (1) creating the Azure resources, (2) setting DELTAPAY_INTAKE_KEY
+# (and the other app settings) on the Function App, and (3) running this workflow.
+# It is manual (workflow_dispatch) and never runs on push or pull_request. It creates no Azure resources
+# and changes no app settings: it only publishes the code in azure/ plus the static site to an existing Function App.
+#
+# Sign-in, in order of preference:
+#   1. OIDC (preferred): repository secrets AZURE_CLIENT_ID, AZURE_TENANT_ID, AZURE_SUBSCRIPTION_ID
+#      (an app registration with a federated credential for this repo, Contributor on the Function App).
+#   2. Fallback: repository secret AZURE_FUNCTIONAPP_PUBLISH_PROFILE (the Function App's publish profile XML).
+#      Used only if the OIDC secrets are unset.
+# No secrets are set by this repo; the names above are placeholders until someone sets them.
+name: Deploy to Azure UK (manual)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  id-token: write
+  contents: read
+
+env:
+  FUNCTION_APP_NAME: func-deltabridge-www-uk
+  RESOURCE_GROUP: deltabridge-www-rg
+  NODE_VERSION: '20.x'
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
+      AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+      AZURE_SUBSCRIPTION_ID: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+      PUBLISH_PROFILE: ${{ secrets.AZURE_FUNCTIONAPP_PUBLISH_PROFILE }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: azure/package-lock.json
+
+      - name: Install, test, and copy the static site into azure/public
+        working-directory: azure
+        run: |
+          npm ci
+          npm test
+          npm run prepare-static
+          npm prune --omit=dev
+
+      - name: Check that a sign-in method is configured
+        run: |
+          if [ -z "$AZURE_CLIENT_ID" ] || [ -z "$AZURE_TENANT_ID" ] || [ -z "$AZURE_SUBSCRIPTION_ID" ]; then
+            if [ -z "$PUBLISH_PROFILE" ]; then
+              echo "::error::Neither the OIDC secrets nor AZURE_FUNCTIONAPP_PUBLISH_PROFILE are set. Nothing to deploy with."
+              exit 1
+            fi
+          fi
+
+      - name: Azure login (OIDC)
+        if: ${{ env.AZURE_CLIENT_ID != '' && env.AZURE_TENANT_ID != '' && env.AZURE_SUBSCRIPTION_ID != '' }}
+        uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Deploy with OIDC
+        if: ${{ env.AZURE_CLIENT_ID != '' && env.AZURE_TENANT_ID != '' && env.AZURE_SUBSCRIPTION_ID != '' }}
+        uses: Azure/functions-action@v1
+        with:
+          app-name: ${{ env.FUNCTION_APP_NAME }}
+          package: azure
+
+      - name: Deploy with publish profile (fallback)
+        if: ${{ env.AZURE_CLIENT_ID == '' || env.AZURE_TENANT_ID == '' || env.AZURE_SUBSCRIPTION_ID == '' }}
+        uses: Azure/functions-action@v1
+        with:
+          app-name: ${{ env.FUNCTION_APP_NAME }}
+          package: azure
+          publish-profile: ${{ secrets.AZURE_FUNCTIONAPP_PUBLISH_PROFILE }}

@@ -1,0 +1,13 @@
+{
+  "IsEncrypted": false,
+  "Values": {
+    "FUNCTIONS_WORKER_RUNTIME": "node",
+    "AzureWebJobsStorage": "<storage connection string or leave empty and use identity settings>",
+    "AZURE_STORAGE_CONNECTION_STRING": "<optional: connection string for the data account>",
+    "AZURE_STORAGE_ACCOUNT_NAME": "<optional: data account name, used with DefaultAzureCredential>",
+    "AZURE_STORAGE_CONTAINER": "<optional: container name, default deltabridge-www>",
+    "ADMIN_KEY": "<12+ character admin password>",
+    "DELTAPAY_INTAKE_KEY": "<32+ character shared key, same value as the CRM>",
+    "DELTA_CRM_INTAKE_URL": "<optional: defaults to https://crm.delta-bridge.io/api/onboard/dp/intake>"
+  }
+}

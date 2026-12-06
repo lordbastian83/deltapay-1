@@ -1,0 +1,183 @@
+// Ports of api/save.js, api/load.js, api/upload.js, api/admin.js plus the new /api/intake.
+// Handlers take { method, headers (lower-case keys), body (Buffer) } and deps { storage, env, fetch },
+// and return { status, json } or { status, buffer, headers }.
+const C = require('./core');
+const { isConfigured } = require('./storage');
+const intake = require('./intake');
+
+const notPost = (req) => req.method !== 'POST' && C.send(405, { error: 'method' });
+const noStorage = (deps) => !isConfigured(deps.env) && C.send(503, { error: 'storage_not_configured' });
+
+// Sends a submitted record to the CRM and remembers the outcome on the record (not for dry runs).
+async function deliver(rec, req, deps) {
+  const res = await intake.forward(rec, { env: deps.env, headers: req.headers, fetchImpl: deps.fetch });
+  if (req.headers['x-vault-dry-run'] === undefined) {
+    rec.intake = { ok: res.ok, status: res.upstream || res.http, at: new Date().toISOString() };
+    if (res.ok && res.body.duplicate) rec.intake.duplicate = true;
+    if (!res.ok) rec.intake.error = res.body.error;
+    await deps.storage.writeJson(C.recPath(rec.id), rec).catch(() => console.error('could not store intake status'));
+  }
+  return res;
+}
+
+async function save(req, deps) {
+  if (notPost(req)) return notPost(req);
+  if (noStorage(deps)) return noStorage(deps);
+  try {
+    const b = C.body(req);
+    if (JSON.stringify(b).length > 60000) return C.send(413, { error: 'too_large' });
+    let id = b.id, rec = null;
+    if (id) {
+      if (!C.ID_RE.test(id)) return C.send(400, { error: 'bad_id' });
+      rec = await deps.storage.readJson(C.recPath(id));
+      if (!rec) return C.send(404, { error: 'not_found' });
+    } else {
+      const d = b.data || {};
+      if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(String(d.email || ''))) return C.send(400, { error: 'email_required' });
+      id = C.newId();
+      rec = { id, reference: C.reference(id), createdAt: new Date().toISOString(), status: 'draft', step: 0, data: {}, files: [] };
+    }
+    const now = new Date().toISOString();
+    let submitting = false;
+    if (rec.status === 'submitted') {
+      // After sending, only a call request can be added.
+      if (!b.callRequest) return C.send(409, { error: 'already_submitted', reference: rec.reference });
+      rec.callRequest = Object.assign(C.clean(b.callRequest) || {}, { at: now });
+    } else {
+      if (b.data) rec.data = C.clean(b.data) || {};
+      if (Number.isInteger(b.step)) rec.step = Math.max(0, Math.min(8, b.step));
+      if (b.submit === true) { rec.status = 'submitted'; rec.submittedAt = now; submitting = true; }
+    }
+    rec.updatedAt = now;
+    await deps.storage.writeJson(C.recPath(id), rec); // stored first: a CRM failure never loses the registration
+    const out = { ok: true, id, reference: rec.reference, status: rec.status };
+    if (submitting) {
+      const r = await deliver(rec, req, deps);
+      out.intake = Object.assign({ ok: r.ok, status: r.http }, r.ok ? {} : { error: r.body.error });
+      if (r.ok && r.body.dryRun) out.intake.dryRun = true;
+    }
+    return C.send(200, out);
+  } catch (e) {
+    console.error('save failed', e);
+    return C.send(500, { error: 'server' });
+  }
+}
+
+async function load(req, deps) {
+  if (notPost(req)) return notPost(req);
+  if (noStorage(deps)) return noStorage(deps);
+  try {
+    const { id } = C.body(req);
+    if (!C.ID_RE.test(String(id || ''))) return C.send(400, { error: 'bad_id' });
+    const rec = await deps.storage.readJson(C.recPath(id));
+    if (!rec) return C.send(404, { error: 'not_found' });
+    return C.send(200, {
+      ok: true, id: rec.id, reference: rec.reference, status: rec.status, step: rec.step, data: rec.data,
+      files: (rec.files || []).map((f) => ({ kind: f.kind, name: f.name, size: f.size })),
+    });
+  } catch (e) {
+    console.error('load failed', e);
+    return C.send(500, { error: 'server' });
+  }
+}
+
+const KINDS = ['licence', 'id', 'address'];
+const TYPES = { pdf: 'application/pdf', jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png' };
+const MAX = 4 * 1024 * 1024;
+
+async function upload(req, deps) {
+  if (notPost(req)) return notPost(req);
+  if (noStorage(deps)) return noStorage(deps);
+  try {
+    const id = String(req.headers['x-reg-id'] || '');
+    const kind = String(req.headers['x-doc-kind'] || '');
+    let name = '';
+    try { name = decodeURIComponent(String(req.headers['x-file-name'] || '')); } catch (e) { name = ''; }
+    if (!C.ID_RE.test(id) || !KINDS.includes(kind)) return C.send(400, { error: 'bad_request' });
+    const ext = (name.split('.').pop() || '').toLowerCase();
+    if (!TYPES[ext]) return C.send(415, { error: 'file_type' });
+    if (Number(req.headers['content-length']) > MAX + 1024) return C.send(413, { error: 'too_large' });
+    const rec = await deps.storage.readJson(C.recPath(id));
+    if (!rec) return C.send(404, { error: 'not_found' });
+    const buf = req.body || Buffer.alloc(0);
+    if (!buf.length) return C.send(400, { error: 'empty' });
+    if (buf.length > MAX) return C.send(413, { error: 'too_large' });
+    const safe = name.replace(/[^A-Za-z0-9._-]+/g, '-').slice(-80);
+    const path = `docs/${id}/${kind}.${ext}`;
+    await deps.storage.put(path, buf, TYPES[ext]);
+    rec.files = (rec.files || []).filter((f) => f.kind !== kind).concat([{ kind, name: safe, size: buf.length, path, at: new Date().toISOString() }]);
+    rec.updatedAt = new Date().toISOString();
+    await deps.storage.writeJson(C.recPath(id), rec);
+    return C.send(200, { ok: true, kind, name: safe, size: buf.length });
+  } catch (e) {
+    console.error('upload failed', e);
+    return C.send(500, { error: 'server' });
+  }
+}
+
+async function admin(req, deps) {
+  if (notPost(req)) return notPost(req);
+  if (!deps.env.ADMIN_KEY) return C.send(503, { error: 'admin_not_configured' });
+  if (!C.isAdmin(req, deps.env)) return C.send(401, { error: 'unauthorised' });
+  if (noStorage(deps)) return noStorage(deps);
+  try {
+    const b = C.body(req);
+    if (b.action === 'list') {
+      const names = (await deps.storage.list('registrations/')).slice(0, 1000);
+      const out = [];
+      for (let i = 0; i < names.length; i += 10) {
+        const recs = await Promise.all(names.slice(i, i + 10).map((n) => deps.storage.readJson(n).catch(() => null)));
+        for (const rec of recs) {
+          if (!rec) continue;
+          const d = rec.data || {};
+          out.push({ id: rec.id, reference: rec.reference, status: rec.status, step: rec.step, createdAt: rec.createdAt, updatedAt: rec.updatedAt,
+            name: d.name || '', email: d.email || '', phone: ((d.dial || '') + ' ' + (d.phone || '')).trim(), company: d.company || '',
+            files: (rec.files || []).length, call: rec.callRequest ? true : false });
+        }
+      }
+      out.sort((a, c) => String(c.updatedAt).localeCompare(String(a.updatedAt)));
+      return C.send(200, { ok: true, items: out });
+    }
+    if (!C.ID_RE.test(String(b.id || ''))) return C.send(400, { error: 'bad_id' });
+    const rec = await deps.storage.readJson(C.recPath(b.id));
+    if (!rec) return C.send(404, { error: 'not_found' });
+    if (b.action === 'get') return C.send(200, { ok: true, record: rec });
+    if (b.action === 'file') {
+      const f = (rec.files || []).find((x) => x.kind === b.kind);
+      if (!f) return C.send(404, { error: 'not_found' });
+      const blob = await deps.storage.getBlob(f.path);
+      if (!blob) return C.send(404, { error: 'not_found' });
+      return {
+        status: 200, buffer: blob.buffer,
+        headers: { 'Content-Type': blob.contentType || 'application/octet-stream', 'Content-Disposition': 'attachment; filename="' + f.kind + '-' + f.name + '"', 'Cache-Control': 'no-store' },
+      };
+    }
+    return C.send(400, { error: 'bad_action' });
+  } catch (e) {
+    console.error('admin failed', e);
+    return C.send(500, { error: 'server' });
+  }
+}
+
+// POST /api/intake { id }  Sends a stored, submitted registration to the CRM (retry-safe: the CRM dedupes on the
+// WebsiteLeads id). With X-Vault-Dry-Run the CRM only validates, and the registration need not be submitted.
+async function intakeRoute(req, deps) {
+  if (notPost(req)) return notPost(req);
+  if (!intake.keyOk(deps.env)) return C.send(503, { error: 'intake_not_configured' });
+  if (noStorage(deps)) return noStorage(deps);
+  try {
+    const { id } = C.body(req);
+    if (!C.ID_RE.test(String(id || ''))) return C.send(400, { error: 'bad_id' });
+    const rec = await deps.storage.readJson(C.recPath(id));
+    if (!rec) return C.send(404, { error: 'not_found' });
+    const dry = req.headers['x-vault-dry-run'] !== undefined;
+    if (rec.status !== 'submitted' && !dry) return C.send(409, { error: 'not_submitted' });
+    const r = await deliver(rec, req, deps);
+    return C.send(r.http, r.body);
+  } catch (e) {
+    console.error('intake failed', e);
+    return C.send(500, { error: 'server' });
+  }
+}
+
+module.exports = { save, load, upload, admin, intake: intakeRoute };

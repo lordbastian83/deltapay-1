@@ -1,0 +1,53 @@
+# Delta Bridge on Azure UK (preview, not live)
+
+A parallel Azure Functions project in `azure/`. The Vercel setup (`api/`, `vercel.json`, README) is unchanged and still
+the live site. Nothing here deploys by itself.
+
+## Layout
+- `azure/` Azure Functions, Node 20, programming model v4 (`@azure/functions`). One Function App serves everything on one hostname.
+  - `POST /api/save`, `/api/load`, `/api/upload`, `/api/admin`: same routes, JSON and error shapes as `api/*.js`, so the existing
+    browser code (`register.js`, `admin.js`) works unchanged.
+  - `POST /api/intake`: server-side CRM intake proxy (see below).
+  - Static site at `/`, `/platform`, `/team`, `/contact`, `/register`, `/admin` plus css, js and `assets/`. Clean URLs as in
+    `vercel.json` (`/platform.html` and trailing slashes redirect). `/api/*` is reserved for the functions.
+- Storage is Azure Blob Storage with the same paths as before: `registrations/<id>.json` and `docs/<id>/<kind>.<ext>`.
+- `azure/scripts/prepare-static.js` copies the pages and assets into `azure/public` (git-ignored) at deploy time. No content changes.
+
+## App setting names (set on the Function App; values are never in this repo)
+| Name | Needed | Notes |
+|---|---|---|
+| `ADMIN_KEY` | yes | 12+ characters; password for `/admin`. Same behaviour as Vercel |
+| `DELTAPAY_INTAKE_KEY` | yes, for CRM forwarding | 32+ characters, same value as the CRM's. Server side only; never sent to the browser |
+| `DELTA_CRM_INTAKE_URL` | no | defaults to `https://crm.delta-bridge.io/api/onboard/dp/intake` |
+| `AZURE_STORAGE_CONNECTION_STRING` | one of these three | connection string for the data account |
+| `AzureWebJobsStorage` | (the Function App's own setting) | used for data too if it holds a connection string and the one above is unset |
+| `AZURE_STORAGE_ACCOUNT_NAME` | | with managed identity (`DefaultAzureCredential`); the identity needs Storage Blob Data Contributor |
+| `AZURE_STORAGE_CONTAINER` | no | defaults to `deltabridge-www` (created on first use if the identity may) |
+
+## CRM intake
+Follows the intake contract (key as `x-delta-intake-key` only, `x-delta-client-ip` from the first hop of `x-forwarded-for`).
+- On `POST /api/save` with `submit: true` the registration is stored first, then forwarded. If the CRM call fails the
+  registration is still stored; the save response carries `intake: { ok, status, error? }` (no secrets) and the record
+  keeps the outcome for the team view.
+- `POST /api/intake {"id": "<32-hex>"}` retries or sends a stored registration. Retries carry the same
+  `WebsiteLeads id: registrations/<id>` line, which the CRM dedupes on.
+- A request header `X-Vault-Dry-Run` is passed through unchanged. The CRM then answers `200 {ok:true, dryRun:true}` and
+  creates no lead; the registration is not marked as delivered.
+- If `DELTAPAY_INTAKE_KEY` is missing or under 32 characters the CRM is not called and the answer is `503 {"error":"intake_not_configured"}`.
+
+## Dry run, once it is deployed (needs Seb's yes first)
+Create a draft with `POST /api/save` (`{"data":{"email":"...","company":"..."}}`), then
+`POST /api/intake {"id":"<id>"}` with header `X-Vault-Dry-Run: 1`. Expect `200 {"ok":true,"dryRun":true}`.
+
+## Tests
+`cd azure && npm ci && npm test` (mocked CRM and in-memory storage; no network, no Azure). CI runs this on every pull request.
+
+## Deploy
+Manual only: Actions, "Deploy to Azure UK (manual)" (`workflow_dispatch`). It needs OIDC secrets
+(`AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID`) or the fallback `AZURE_FUNCTIONAPP_PUBLISH_PROFILE`, and an
+existing Function App (`func-deltabridge-www-uk` in `deltabridge-www-rg`). Creating those resources, setting the app settings
+and secrets, and running the workflow are separate steps that each need Seb's approval.
+
+## To check on the first preview
+- That `/` and `/admin` reach the static handler (the Functions host reserves some `/admin/...` paths of its own).
+- Google Fonts are loaded from fonts.googleapis.com / fonts.gstatic.com; allow them if a CSP is added.
