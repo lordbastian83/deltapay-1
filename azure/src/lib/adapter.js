@@ -18,6 +18,7 @@ function wrap(handler) {
     if (r.json !== undefined) {
       headers['Content-Type'] = 'application/json; charset=utf-8';
       headers['Cache-Control'] = 'no-store';
+      headers['X-Content-Type-Options'] = 'nosniff'; // stored answers come back as JSON only, never sniffed as a page
       return { status: r.status, headers, body: JSON.stringify(r.json) };
     }
     return { status: r.status, headers, body: r.buffer };

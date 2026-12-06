@@ -58,14 +58,19 @@ Follows the intake contract (key as `x-delta-intake-key` only, `x-delta-client-i
   with the same id line, so it completes the same DP-LD lead. A repeat id answers `200 { ok: true, updated: true }`
   (or `duplicate: true` on the old insert-only door); both are recorded and count as delivered.
 - `POST /api/intake {"id": "<32-hex>"}` retries or sends a stored registration. Retries carry the same
-  `WebsiteLeads id: registrations/<id>` line, so they update the same CRM lead.
-- A request header `X-Vault-Dry-Run` is passed through unchanged. The CRM then answers `200 {ok:true, dryRun:true}` and
-  creates no lead; the registration is not marked as delivered.
+  `WebsiteLeads id: registrations/<id>` line, which the CRM upserts on, so they update the same CRM lead.
+- A dry run needs the request header `X-Vault-Dry-Run` and `Authorization: Bearer <ADMIN_KEY>`; the CRM is then sent
+  `X-Vault-Dry-Run: 1`, answers `200 {ok:true, dryRun:true}` and creates no lead, and the registration is not marked as
+  delivered. Without the admin key the header is ignored and never passed on to the CRM.
+- Every answer is stored and forwarded as plain text (`azure/src/lib/input-clean.js`, also used by the Vercel `api/`):
+  tags, control, bidi and zero-width characters are removed, only the form's own fields and choices are kept, and every
+  notes line is one line. A name or company name with markup, a link, `<` or `>` is refused with
+  `400 {"error": "plain_text_required", "fields": [...], "message": "..."}` and nothing is stored.
 - If `DELTAPAY_INTAKE_KEY` is missing or under 32 characters the CRM is not called and the answer is `503 {"error":"intake_not_configured"}`.
 
 ## Dry run, once it is deployed (needs Seb's yes first)
 Create a draft with `POST /api/save` (`{"data":{"email":"...","company":"..."}}`), then
-`POST /api/intake {"id":"<id>"}` with header `X-Vault-Dry-Run: 1`. Expect `200 {"ok":true,"dryRun":true}`.
+`POST /api/intake {"id":"<id>"}` with headers `X-Vault-Dry-Run: 1` and `Authorization: Bearer <ADMIN_KEY>`. Expect `200 {"ok":true,"dryRun":true}`.
 
 ## Tests
 `cd azure && npm ci && npm test` (mocked CRM and in-memory storage; no network, no Azure). CI runs this on every pull request.

@@ -226,12 +226,18 @@ test('(e3) no intake key: Continue still saves and answers 200 with intake_not_c
   assert.equal(records(storage).length, 1);
 });
 
-test('(e4) X-Vault-Dry-Run at Continue is passed through and not recorded', async () => {
+test('(e4) X-Vault-Dry-Run at Continue with the admin key is sent as "1" and not recorded; without it the send is real', async () => {
   const o = setup();
-  const r = await H.save(req({ data: STEP1, step: 1, partial: true }, { 'x-vault-dry-run': '1' }), o.deps);
+  const r = await H.save(req({ data: STEP1, step: 1, partial: true }, { 'x-vault-dry-run': '1', authorization: 'Bearer admin-key-123456' }), o.deps);
   assert.equal(r.status, 200);
   assert.equal(o.crm.calls[0].headers['X-Vault-Dry-Run'], '1');
   assert.equal((await o.storage.readJson(`registrations/${r.json.id}.json`)).partialIntake, undefined);
+  // a visitor's header is ignored: nothing dry-run reaches the CRM and the outcome is recorded
+  const p = setup();
+  const v = await H.save(req({ data: STEP1, step: 1, partial: true }, { 'x-vault-dry-run': '1' }), p.deps);
+  assert.equal(v.status, 200);
+  assert.equal(p.crm.calls[0].headers['X-Vault-Dry-Run'], undefined);
+  assert.equal((await p.storage.readJson(`registrations/${v.json.id}.json`)).partialIntake.ok, true);
 });
 
 // ---- the page's network calls (register.js flow), with a stubbed fetch ----
