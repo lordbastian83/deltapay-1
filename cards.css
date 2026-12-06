@@ -89,7 +89,7 @@
 .frows h2{font-size:clamp(26px,2.8vw,36px);letter-spacing:-.02em}
 .frows p{font-size:16px;color:var(--slate);max-width:34em}
 .frows .tlink{margin-top:12px;display:flex;width:max-content}
-.feats.two{grid-template-columns:repeat(2,minmax(0,1fr));margin-top:0}
+.feats.trio{margin-top:0}
 
 /* fees: one group per table */
 .feebody{padding-top:96px}
@@ -127,7 +127,7 @@
   .cardstage,.hand{justify-self:start}
 }
 @media (max-width:820px){
-  .steps.s3,.feats.two{grid-template-columns:1fr}
+  .steps.s3{grid-template-columns:1fr}
   .steps.s3{gap:28px}
   .blocked{grid-template-columns:1fr}
   .frows>div{padding:32px 0;gap:12px}

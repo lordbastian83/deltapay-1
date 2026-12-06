@@ -94,6 +94,25 @@ test('header and footer on every cards page are the site ones, with the payments
   }
 });
 
+test('cards pages are about cards only: no payments cross-sell in the page body', () => {
+  // body = between the site header and the site footer; the shared nav and the legal footer line are checked above
+  const body = (s) => /<\/header>([\s\S]*)<footer>/.exec(s)[1];
+  for (const r of ROUTES) {
+    const b = body(read(r.file)), t = textOf(b);
+    assert.ok(!/Payments,\s*both ways/i.test(t), r.file + ' has no "Payments, both ways" section');
+    assert.ok(!/how payments work/i.test(t), r.file + ' has no "How payments work" link');
+    assert.ok(!/also arranges payments/i.test(t), r.file + ' does not sell payments');
+    assert.ok(!/price a payment/i.test(t), r.file);
+    assert.ok(!/href="\/#(how|try)"/.test(b), r.file + ' body does not link to the payments sections of the home page');
+  }
+  // the feature blocks left behind sit in a full row: three rows on /cards, three columns on how-it-works
+  assert.equal((/<div class="frows">([\s\S]*?)<\/div><\/div><\/section>/.exec(read('cards.html'))[1].match(/<div><h2>/g) || []).length, 3);
+  const feats = /<div class="feats trio">([\s\S]*?)<\/div>\s*<p class="cnote/.exec(read('cards-how-it-works.html'));
+  assert.ok(feats, 'how-it-works uses the three-column feature grid');
+  assert.equal(feats[1].match(/class="feat strong"/g).length, 3);
+  assert.ok(!read('cards.css').includes('.feats.two'), 'the retired two-column modifier is gone');
+});
+
 test('vercel.json rewrites the nested cards URLs to files that exist, matching the Azure routes', () => {
   const v = JSON.parse(read('vercel.json'));
   assert.equal(v.cleanUrls, true);
