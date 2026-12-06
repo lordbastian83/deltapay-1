@@ -18,7 +18,10 @@
   var SAVE_HELP = 'We could not save your details just now. Try again, or message us on WhatsApp +44 7851 304190.';
   var BUSY = 'Too many tries in a short time. Wait a minute and try again, or message us on WhatsApp +44 7851 304190.';
   var MSG = { name: 'Enter your name', email: 'Enter a full email address, for example name@company.com', company: 'Enter your company name',
-    phoneEmpty: 'Enter your mobile number, for example 07700 900123' };
+    phoneEmpty: 'Enter your mobile number, for example 07700 900123',
+    plain: 'Use plain text only, with no links and no < or > signs' };
+  // A name or company name the API refuses (400 plain_text_required): angle brackets, a script or data: scheme, a link.
+  var NOT_PLAIN = /[<>]|\b(?:java|vb)script\s*:|\bdata:\S|:\/\//i;
   var CONTACT_FIELDS = ['ctype', 'name', 'email', 'cc', 'dial', 'phone'];
 
   var trim = function (v) { return String(v == null ? '' : v).trim(); };
@@ -27,6 +30,7 @@
   function validateContact(d) {
     var e = {};
     if (!trim(d.name)) e.name = MSG.name;
+    else if (NOT_PLAIN.test(d.name)) e.name = MSG.plain;
     if (!EMAIL_RE.test(trim(d.email))) e.email = MSG.email;
     if (!trim(d.phone)) e.phone = MSG.phoneEmpty;
     else if (!Phone.parse(d.phone, d.cc).valid) e.phone = Phone.errorText(d.cc);
@@ -38,6 +42,7 @@
     var e = validateContact(d), out = {};
     ['name', 'email'].forEach(function (k) { if (e[k]) out[k] = e[k]; });
     if (d.ctype !== 'individual' && !trim(d.company)) out.company = MSG.company;
+    else if (d.ctype !== 'individual' && NOT_PLAIN.test(d.company)) out.company = MSG.plain;
     if (e.phone) out.phone = e.phone;
     return out;
   }
@@ -51,13 +56,14 @@
 
   // What a final /api/save answer means for the page.
   //   { kind: 'sent', reference }                 HTTP 200, status 'submitted' and the CRM took it (intake.ok true)
-  //   { kind: 'fields', fields: [...] }           400 the API names fields to fix
+  //   { kind: 'fields', fields: [...] }           400 the API names fields to fix (plain: true when they must be plain text)
   //   { kind: 'busy' }                            429
   //   { kind: 'gone' }                            404 for a stored id: start a fresh record
   //   { kind: 'failed' }                          anything else, including a stored-but-not-delivered 200
   function outcome(status, j) {
     j = j || {};
     if (status === 200 && j.status === 'submitted' && j.intake && j.intake.ok === true) return { kind: 'sent', reference: j.reference || '' };
+    if (status === 400 && j.error === 'plain_text_required') return { kind: 'fields', fields: Array.isArray(j.fields) && j.fields.length ? j.fields : ['name'], plain: true };
     if (status === 400 && /^(company_and_email_required|email_required|phone_invalid|contact_required)$/.test(j.error || '')) {
       var f = Array.isArray(j.fields) && j.fields.length ? j.fields : j.error === 'email_required' ? ['email'] : j.error === 'phone_invalid' ? ['phone'] : ['company', 'email'];
       return { kind: 'fields', fields: f };
@@ -294,14 +300,14 @@
       fl.saveContact(d).then(function (o) {
         wait(next, false);
         if (o.kind === 'saved') return show(2, true);
-        if (o.kind === 'fields') return fieldErrors(o.fields, 'before you continue');
+        if (o.kind === 'fields') return fieldErrors(o.fields, 'before you continue', o.plain);
         helpBanner(o.kind === 'busy' ? BUSY : SAVE_HELP);
       }).catch(function () { wait(next, false); helpBanner(SAVE_HELP); });
     }
 
-    function fieldErrors(fields, lead) {
+    function fieldErrors(fields, lead, plain) {
       var errs = {};
-      fields.forEach(function (f) { if (ORDER.indexOf(f) > -1) errs[f] = f === 'phone' ? Phone.errorText(ccSel.value) : MSG[f]; });
+      fields.forEach(function (f) { if (ORDER.indexOf(f) > -1) errs[f] = plain ? MSG.plain : f === 'phone' ? Phone.errorText(ccSel.value) : MSG[f]; });
       if (!Object.keys(errs).length) { helpBanner(HELP); return; }
       if ((errs.name || errs.email || errs.phone) && step !== 1) show(1, false);
       var f1 = showAll(errs, lead);
@@ -341,7 +347,7 @@
       fl.submit(d).then(function (o) {
         if (o.kind === 'sent') return done(o.reference, d);
         wait(send, false);
-        if (o.kind === 'fields') return fieldErrors(o.fields, 'before we can send this');
+        if (o.kind === 'fields') return fieldErrors(o.fields, 'before we can send this', o.plain);
         helpBanner(o.kind === 'busy' ? BUSY : HELP);
       }).catch(function () { wait(send, false); helpBanner(HELP); });
     }

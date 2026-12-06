@@ -9,20 +9,6 @@ const reference = (id) => 'DB-' + id.slice(0, 6).toUpperCase();
 // Handlers return plain objects; the Functions adapters turn them into responses.
 const send = (status, body) => ({ status, json: body });
 
-// Keep only plain, bounded values so nobody can store megabytes or odd types.
-function clean(v, depth = 0) {
-  if (v === null || typeof v === 'boolean' || typeof v === 'number') return v;
-  if (typeof v === 'string') return v.slice(0, 600);
-  if (depth > 3) return null;
-  if (Array.isArray(v)) return v.slice(0, 40).map((x) => clean(x, depth + 1));
-  if (typeof v === 'object') {
-    const o = {};
-    Object.keys(v).slice(0, 60).forEach((k) => { o[String(k).slice(0, 40)] = clean(v[k], depth + 1); });
-    return o;
-  }
-  return null;
-}
-
 // Request body as a JSON object; anything unparseable is treated as {} (same as Vercel).
 function body(req) {
   try {
@@ -52,4 +38,4 @@ function clientIp(headers) {
   return /^[0-9a-fA-F.:]{2,45}$/.test(ip) ? ip : '';
 }
 
-module.exports = { ID_RE, newId, recPath, reference, send, clean, body, isAdmin, clientIp };
+module.exports = { ID_RE, newId, recPath, reference, send, body, isAdmin, clientIp };

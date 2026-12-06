@@ -1,6 +1,9 @@
 // Shared helpers for the registration API. Files starting with "_" are not exposed as routes.
 const crypto = require('crypto');
 const { put, get, list } = require('@vercel/blob');
+// The same plain-text rules as the Azure API (one file, required from both), and the form's country picker.
+const IC = require('../azure/src/lib/input-clean');
+const Phone = require('../register-phone.js');
 
 const ID_RE = /^[a-f0-9]{32}$/;
 const configured = () => Boolean(process.env.BLOB_READ_WRITE_TOKEN || process.env.BLOB_STORE_ID);
@@ -12,6 +15,7 @@ function send(res, status, body) {
   res.statusCode = status;
   res.setHeader('Content-Type', 'application/json; charset=utf-8');
   res.setHeader('Cache-Control', 'no-store');
+  res.setHeader('X-Content-Type-Options', 'nosniff'); // stored answers come back as JSON only, never sniffed as a page
   res.end(JSON.stringify(body));
 }
 
@@ -27,19 +31,9 @@ async function writeJson(pathname, obj) {
   });
 }
 
-// Keep only plain, bounded values so nobody can store megabytes or odd types.
-function clean(v, depth = 0) {
-  if (v === null || typeof v === 'boolean' || typeof v === 'number') return v;
-  if (typeof v === 'string') return v.slice(0, 600);
-  if (depth > 3) return null;
-  if (Array.isArray(v)) return v.slice(0, 40).map((x) => clean(x, depth + 1));
-  if (typeof v === 'object') {
-    const o = {};
-    Object.keys(v).slice(0, 60).forEach((k) => { o[String(k).slice(0, 40)] = clean(v[k], depth + 1); });
-    return o;
-  }
-  return null;
-}
+// Only the /register form's own fields, each as plain text; country, services and monthly must be one of its choices.
+const COUNTRY_NAMES = Phone.COUNTRIES.map((c) => c.name);
+const formOf = (d) => IC.formOf(d, COUNTRY_NAMES);
 
 function body(req) {
   if (req.body && typeof req.body === 'object' && !Buffer.isBuffer(req.body)) return req.body;
@@ -53,4 +47,4 @@ function isAdmin(req) {
   return crypto.timingSafeEqual(Buffer.from(given), Buffer.from(key));
 }
 
-module.exports = { ID_RE, configured, newId, recPath, reference, send, readJson, writeJson, clean, body, isAdmin, put, get, list };
+module.exports = { ID_RE, configured, newId, recPath, reference, send, readJson, writeJson, formOf, IC, body, isAdmin, put, get, list };
