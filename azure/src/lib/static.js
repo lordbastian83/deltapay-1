@@ -4,7 +4,9 @@
 const fs = require('fs');
 const path = require('path');
 
-const PAGES = new Set(['index', 'platform', 'team', 'contact', 'register', 'admin']);
+const PAGES = new Set(['index', 'platform', 'team', 'contact', 'register', 'registrations']);
+// The Functions host reserves /admin, so the team page (admin.html) is served at /registrations; /admin and /admin.html redirect there.
+const FILE_FOR = { registrations: 'admin.html' };
 const TYPES = {
   '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
   '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.ico': 'image/x-icon', '.webp': 'image/webp',
@@ -29,11 +31,12 @@ function serve(rawPath, method, root = staticRoot()) {
   const redirect = (to) => ({ status: 308, buffer: Buffer.alloc(0), headers: { Location: to } });
   if (p.endsWith('/')) return redirect('/' + p.replace(/\/+$/, ''));
   if (p === 'index' || p === 'index.html') return redirect('/');
+  if (p === 'admin' || p === 'admin.html' || p === 'registrations.html') return redirect('/registrations');
   if (p.endsWith('.html') && PAGES.has(p.slice(0, -5))) return redirect('/' + p.slice(0, -5));
 
   let file;
   if (p === '') file = 'index.html';
-  else if (PAGES.has(p)) file = p + '.html';
+  else if (PAGES.has(p)) file = FILE_FOR[p] || p + '.html';
   else if (/^[A-Za-z0-9_-]+\.(css|js|svg|ico)$/.test(p)) file = p;          // site.js, styles.css, favicon.svg ...
   else if (/^assets\/[A-Za-z0-9_.-]+\.(png|jpg|jpeg|svg|webp|ico)$/.test(p)) file = p;
   else return text(404, 'Not found');

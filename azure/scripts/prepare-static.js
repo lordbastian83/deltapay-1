@@ -1,5 +1,6 @@
 // Copies the static site (pages, css, js, favicon, assets) from the repo root into azure/public,
-// which is what the Function App serves at /. No content is changed.
+// which is what the Function App serves at /. No content is changed (admin.html is copied as is and
+// served at /registrations by src/lib/static.js, because the Functions host reserves /admin).
 const fs = require('fs');
 const path = require('path');
 

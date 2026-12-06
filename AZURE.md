@@ -8,7 +8,7 @@ the live site. Nothing here deploys by itself.
   - `POST /api/save`, `/api/load`, `/api/upload`, `/api/admin`: same routes, JSON and error shapes as `api/*.js`, so the existing
     browser code (`register.js`, `admin.js`) works unchanged.
   - `POST /api/intake`: server-side CRM intake proxy (see below).
-  - Static site at `/`, `/platform`, `/team`, `/contact`, `/register`, `/admin` plus css, js and `assets/`. Clean URLs as in
+  - Static site at `/`, `/platform`, `/team`, `/contact`, `/register`, `/registrations` plus css, js and `assets/`. Clean URLs as in
     `vercel.json` (`/platform.html` and trailing slashes redirect). `/api/*` is reserved for the functions.
 - Storage is Azure Blob Storage with the same paths as before: `registrations/<id>.json` and `docs/<id>/<kind>.<ext>`.
 - `azure/scripts/prepare-static.js` copies the pages and assets into `azure/public` (git-ignored) at deploy time. No content changes.
@@ -16,7 +16,7 @@ the live site. Nothing here deploys by itself.
 ## App setting names (set on the Function App; values are never in this repo)
 | Name | Needed | Notes |
 |---|---|---|
-| `ADMIN_KEY` | yes | 12+ characters; password for `/admin`. Same behaviour as Vercel |
+| `ADMIN_KEY` | yes | 12+ characters; password for the team page (`/registrations` on Azure). Same behaviour as Vercel |
 | `DELTAPAY_INTAKE_KEY` | yes, for CRM forwarding | 32+ characters, same value as the CRM's. Server side only; never sent to the browser |
 | `DELTA_CRM_INTAKE_URL` | no | defaults to `https://crm.delta-bridge.io/api/onboard/dp/intake` |
 | `AZURE_STORAGE_CONNECTION_STRING` | one of these three | connection string for the data account |
@@ -49,5 +49,6 @@ existing Function App (`func-deltabridge-www-uk` in `deltabridge-www-rg`). Creat
 and secrets, and running the workflow are separate steps that each need Seb's approval.
 
 ## To check on the first preview
-- That `/` and `/admin` reach the static handler (the Functions host reserves some `/admin/...` paths of its own).
+- That `/` and `/registrations` reach the static handler.
+- **Team page path:** on Azure the team registrations page (`admin.html`) lives at `/registrations`, because the Functions host reserves the `/admin` prefix for its own management API and never routes it to the app. `/admin` and `/admin.html` redirect to `/registrations`. The page still calls `POST /api/admin`, which is not reserved. At cutover, tell the team that what was `/admin` on delta-bridge.io is now `/registrations`.
 - Google Fonts are loaded from fonts.googleapis.com / fonts.gstatic.com; allow them if a CSP is added.
