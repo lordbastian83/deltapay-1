@@ -161,3 +161,12 @@ test('/registrations no longer mentions Vercel', () => {
   assert.doesNotMatch(read('admin.js') + read('admin.html'), /vercel/i);
   assert.match(read('admin.js'), /Enter the admin key\./);
 });
+
+test('team page description, og and twitter text say a named contact handles each payment; no "account manager" in any site file', () => {
+  const team = read('team.html');
+  for (const re of [/<meta name="description" content="([^"]*)"/, /<meta property="og:description" content="([^"]*)"/, /<meta name="twitter:description" content="([^"]*)"/]) {
+    assert.match(team.match(re)[1], /a named contact handles each payment with you\.$/);
+  }
+  const files = [...PAGES, 'register.html', 'register.js', 'register-phone.js', 'admin.html', 'admin.js', 'sitemap.xml', 'README.md', 'AZURE.md'];
+  for (const f of files) assert.doesNotMatch(read(f), /account[ -]manager/i, f);
+});
