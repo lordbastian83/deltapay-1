@@ -65,9 +65,14 @@
 .cnote a,.frows a:not(.tlink),.feat a,.faq a{color:var(--blue);text-decoration:underline;text-underline-offset:3px}
 .cnote.after{margin-top:40px}
 
-/* intro split: the three headline figures stand where the reference layout has a photograph */
+/* intro split: the two headline figures (virtual card, adding funds) stand where the reference layout has a photograph.
+   The panel runs the full height of the copy beside it and centres the pair, closed top (Ink) and bottom (Mist) like the
+   ruled list opposite, so two figures read as a set rather than a list with a row missing. */
+.cintro .vsplit{align-items:stretch}
 .figpanel{background:var(--paper);padding:40px}
+.cfig{display:flex;flex-direction:column;justify-content:center}
 .cfig .grid{display:flex;flex-direction:column}
+.cfig .grid>div:last-child{border-bottom:1px solid var(--mist)}
 .cfig .grid>div{display:grid;grid-template-columns:minmax(0,180px) minmax(0,1fr);gap:8px 24px;align-items:baseline;padding:24px 0;border-top:1px solid var(--mist)}
 .cfig .grid>div:first-child{border-top-color:var(--ink)}
 .cfig b{grid-row:span 2;font-weight:300;font-size:clamp(40px,5vw,56px);letter-spacing:-.03em;line-height:1;font-variant-numeric:tabular-nums}
@@ -84,7 +89,7 @@
 .frows h2{font-size:clamp(26px,2.8vw,36px);letter-spacing:-.02em}
 .frows p{font-size:16px;color:var(--slate);max-width:34em}
 .frows .tlink{margin-top:12px;display:flex;width:max-content}
-.feats.two{grid-template-columns:repeat(2,minmax(0,1fr));margin-top:0}
+.feats.trio{margin-top:0}
 
 /* fees: one group per table */
 .feebody{padding-top:96px}
@@ -122,7 +127,7 @@
   .cardstage,.hand{justify-self:start}
 }
 @media (max-width:820px){
-  .steps.s3,.feats.two{grid-template-columns:1fr}
+  .steps.s3{grid-template-columns:1fr}
   .steps.s3{gap:28px}
   .blocked{grid-template-columns:1fr}
   .frows>div{padding:32px 0;gap:12px}

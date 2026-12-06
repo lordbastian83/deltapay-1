@@ -94,6 +94,25 @@ test('header and footer on every cards page are the site ones, with the payments
   }
 });
 
+test('cards pages are about cards only: no payments cross-sell in the page body', () => {
+  // body = between the site header and the site footer; the shared nav and the legal footer line are checked above
+  const body = (s) => /<\/header>([\s\S]*)<footer>/.exec(s)[1];
+  for (const r of ROUTES) {
+    const b = body(read(r.file)), t = textOf(b);
+    assert.ok(!/Payments,\s*both ways/i.test(t), r.file + ' has no "Payments, both ways" section');
+    assert.ok(!/how payments work/i.test(t), r.file + ' has no "How payments work" link');
+    assert.ok(!/also arranges payments/i.test(t), r.file + ' does not sell payments');
+    assert.ok(!/price a payment/i.test(t), r.file);
+    assert.ok(!/href="\/#(how|try)"/.test(b), r.file + ' body does not link to the payments sections of the home page');
+  }
+  // the feature blocks left behind sit in a full row: three rows on /cards, three columns on how-it-works
+  assert.equal((/<div class="frows">([\s\S]*?)<\/div><\/div><\/section>/.exec(read('cards.html'))[1].match(/<div><h2>/g) || []).length, 3);
+  const feats = /<div class="feats trio">([\s\S]*?)<\/div>\s*<p class="cnote/.exec(read('cards-how-it-works.html'));
+  assert.ok(feats, 'how-it-works uses the three-column feature grid');
+  assert.equal(feats[1].match(/class="feat strong"/g).length, 3);
+  assert.ok(!read('cards.css').includes('.feats.two'), 'the retired two-column modifier is gone');
+});
+
 test('vercel.json rewrites the nested cards URLs to files that exist, matching the Azure routes', () => {
   const v = JSON.parse(read('vercel.json'));
   assert.equal(v.cleanUrls, true);
@@ -123,6 +142,71 @@ test('fees page lists every row of the data file in a Fee / Amount table', () =>
   assert.match(html, /never less than <!--cards:floor-->\$0\.05<!--\/cards:floor-->/);
   // the minimum load quoted on the pages comes from the data file
   for (const f of ['cards.html', 'cards-how-it-works.html', 'cards-faq.html', 'cards-apply.html']) assert.match(read(f), /<!--cards:minload-->\$200<!--\/cards:minload-->/, f);
+});
+
+// Delta Bridge offers virtual cards only (Seb, 6 Dec 2026): no physical card, plastic, ATM cash or card delivery anywhere.
+test('virtual only: no physical, plastic, ATM or card-delivery copy on the cards pages or their data', () => {
+  for (const f of CARDS_FILES) {
+    // "Food delivery" is a blocked merchant category, not a card being delivered
+    const t = read(f).replace(/Food delivery/g, '');
+    for (const re of [/physical/i, /plastic/i, /\bATMs?\b/i, /cash from/i, /deliver(y|ed|s)?\b/i, /in the UK/i, /order a (physical|new) one/i]) {
+      const m = re.exec(t);
+      assert.equal(m, null, f + ' says "' + (m && m[0]) + '" near: ' + (m && t.slice(Math.max(0, m.index - 40), m.index + 40)));
+    }
+  }
+  for (const r of ROUTES) assert.doesNotMatch(read(r.file), /Virtual and physical|virtual or physical/i, r.file);
+  // the blocked merchant category is still listed
+  assert.ok(read('cards-fees.html').includes('<li>Food delivery</li>'));
+});
+
+test('virtual only: the $100 physical card row, the physical spending block and the ATM row are gone; virtual fees stay', () => {
+  const data = require(path.join(root, 'cards-fees-data.js'));
+  const fees = read('cards-fees.html');
+  assert.deepEqual(data.groups.map((g) => g.id), ['get', 'load', 'virtual', 'other']);
+  assert.ok(!fees.includes('Spending with a physical card'));
+  assert.ok(!/\$100\b/.test(fees) && !/\$100\b/.test(read('cards.html')), 'no $100 card fee');
+  assert.ok(!/ATM withdrawal|2\.4%|0\.48%|1\.8%/.test(fees), 'physical-card spending rows removed');
+  const row = (l, v) => '<tr><th scope="row">' + l + '</th><td>' + v + '</td></tr>';
+  for (const [l, v] of [
+    ['Virtual card', '$3'], ['Monthly card fee', 'None'], ['Minimum load', '$200'],
+    ['Each load from $200 to $9,999', '2.5%'], ['Each load from $10,000 to $49,999', '2%'], ['Each load of $50,000 and above', '1.5%'],
+    ['Network fee, each USDT deposit on TRON (TRC20)', '$3.10'], ['Network fee, each stablecoin deposit on Ethereum (ERC20)', '$1'],
+    ['Apple Pay or Google Pay payment', '0.12%'], ['International payment', '1.2%'], ['Each payment under $30', '$0.36'],
+    ['Payment in a currency other than US dollars', '0.2%'], ['Declined payment', '$0.60'], ['Reversed payment', '$1.20'], ['Disputed payment', '$54'],
+  ]) assert.ok(fees.includes(row(l, v)), l + ' ' + v);
+  assert.ok(fees.includes('<h3>Spending with a virtual card</h3>'));
+  // the fee groups run Getting a card, Adding funds, Spending with a virtual card, Other: nothing skipped
+  assert.deepEqual([...fees.matchAll(/<div class="fgroup"><div><h3>([^<]+)<\/h3>/g)].map((m) => m[1]),
+    ['Getting a card', 'Adding funds', 'Spending with a virtual card', 'Other']);
+});
+
+test('virtual only: /cards shows two headline figures, virtual card and adding funds, with no empty cell', () => {
+  const data = require(path.join(root, 'cards-fees-data.js'));
+  assert.deepEqual(data.headline.map((h) => h.label), ['Virtual card', 'Adding funds']);
+  const block = /<!--cards:figures-->([\s\S]*?)<!--\/cards:figures-->/.exec(read('cards.html'))[1];
+  const cells = block.match(/<div><b>[^<]+<\/b><span class="l">[^<]+<\/span><span class="n">[^<]+<\/span><\/div>/g) || [];
+  assert.equal(cells.length, 2);
+  assert.equal((block.match(/<div\b/g) || []).length, 2, 'no empty figure cell');
+  assert.ok(cells[0].includes('<b>$3</b><span class="l">Virtual card</span>'));
+  assert.ok(cells[1].includes('<b>2.5%</b><span class="l">Adding funds</span>'));
+  // the panel is laid out for the pair: it runs the height of the copy and closes under the last figure
+  const css = read('cards.css').replace(/\/\*[\s\S]*?\*\//g, '');
+  assert.match(css, /\.cintro \.vsplit\{align-items:stretch\}/);
+  assert.match(css, /\.cfig\{display:flex;flex-direction:column;justify-content:center\}/);
+  assert.match(css, /\.cfig \.grid>div:last-child\{border-bottom:1px solid var\(--mist\)\}/);
+  // the card mock still carries the one official Visa mark, and says Virtual
+  assert.ok(read('cards.html').includes(VISA_IMG));
+  assert.match(read('cards.html'), /<span class="kind">Virtual<\/span>/);
+});
+
+test('virtual only: meta descriptions and closing bands describe virtual cards', () => {
+  assert.match(read('cards.html'), /<meta name="description" content="[^"]*Virtual cards[^"]*">/);
+  assert.match(read('cards-faq.html'), /<meta name="description" content="[^"]*virtual cards[^"]*">/);
+  for (const f of ['cards.html', 'cards-fees.html', 'cards-how-it-works.html', 'cards-faq.html']) {
+    const band = /<section class="cta bluebg">[\s\S]*?<\/section>/.exec(read(f))[0];
+    assert.match(band, /<p class="lead">Virtual cards, funded with stablecoins\./, f);
+  }
+  assert.ok(!/Are the cards virtual or physical/.test(read('cards-faq.html')));
 });
 
 // Copy rules for everything a client can read on the cards pages (markup, text, alt text, data files).
