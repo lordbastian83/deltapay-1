@@ -27,8 +27,8 @@
       var sub = j.items.filter(function (x) { return x.status === 'submitted'; }).length;
       el.innerHTML = '<div class="bar"><h2>' + j.items.length + ' registrations</h2><span class="muted">' + sub + ' sent · ' + (j.items.length - sub) + ' part-way</span></div>' +
         (j.items.length ? '<table><thead><tr><th>Reference</th><th>Company</th><th>Contact</th><th>Status</th><th>Documents</th><th>Call</th><th>Updated</th></tr></thead><tbody>' +
-        j.items.map(function (x) { return '<tr data-id="' + x.id + '"><td class="mono">' + esc(x.reference) + '</td><td>' + esc(x.company || '—') + '</td><td>' + esc(x.name) + '<br><span class="muted">' + esc(x.email) + '<br>' + esc(x.phone) + '</span></td><td>' +
-          (x.status === 'submitted' ? '<span class="st ok">Sent</span>' : x.partial ? '<span class="st wait">Partial: contact only</span>' : '<span class="st wait">Stopped at ' + esc(STEPS[x.step] || '') + '</span>') + '</td><td>' + x.files + ' of 3</td><td>' + (x.call ? 'Asked' : '') + '</td><td>' + when(x.updatedAt) + '</td></tr>'; }).join('') + '</tbody></table>' : '<p class="lead">Nothing yet.</p>');
+        j.items.map(function (x) { return '<tr data-id="' + esc(x.id) + '"><td class="mono">' + esc(x.reference) + '</td><td>' + esc(x.company || '—') + '</td><td>' + esc(x.name) + '<br><span class="muted">' + esc(x.email) + '<br>' + esc(x.phone) + '</span></td><td>' +
+          (x.status === 'submitted' ? '<span class="st ok">Sent</span>' : x.partial ? '<span class="st wait">Partial: contact only</span>' : '<span class="st wait">Stopped at ' + esc(STEPS[x.step] || '') + '</span>') + '</td><td>' + esc(x.files) + ' of 3</td><td>' + (x.call ? 'Asked' : '') + '</td><td>' + when(x.updatedAt) + '</td></tr>'; }).join('') + '</tbody></table>' : '<p class="lead">Nothing yet.</p>');
     }).catch(function () { el.innerHTML = '<div class="banner">Couldn’t reach the server.</div>'; });
   }
   function detail(id) {
@@ -40,7 +40,7 @@
         '<div><h4>Company</h4>' + dl({ Name: d.company, 'Registered in': d.regCountry, 'Registration number': d.licence, 'Legal form': d.legal, Sector: d.sector, Website: d.website, Address: [d.addr1, d.area, d.city, d.pobox, d.addrCountry].filter(Boolean).join(', ') }) + '</div>' +
         '<div><h4>What they need</h4>' + dl({ Services: d.services || [], Stablecoins: d.coins || [], Networks: d.networks || [], Countries: d.payCountries || [], Currencies: d.currencies || [], 'Paid to': d.payee, Typical: d.typical ? 'USD ' + d.typical : '', Monthly: d.monthly, 'How often': d.freq }) + '</div>' +
         '<div><h4>Ownership and checks</h4>' + dl({ 'Source of funds': d.source, Detail: d.sourceNote, Owners: (d.owners || []).filter(function (o) { return o.name; }).map(function (o) { return o.name + ' (' + o.role + (o.pct ? ', ' + o.pct + '%' : '') + ')'; }), 'Public role': d.pep, Declared: d.declare ? 'Yes' : 'No' }) +
-        '<h4 style="margin-top:18px">Documents</h4>' + ((r.files || []).length ? (r.files || []).map(function (f) { return '<p><button class="linkb" data-file="' + f.kind + '" data-name="' + esc(f.name) + '">' + esc(f.kind) + ': ' + esc(f.name) + '</button></p>'; }).join('') : '<p class="muted">None uploaded.</p>') + '</div></div>';
+        '<h4 style="margin-top:18px">Documents</h4>' + ((r.files || []).length ? (r.files || []).map(function (f) { return '<p><button class="linkb" data-file="' + esc(f.kind) + '" data-name="' + esc(f.name) + '">' + esc(f.kind) + ': ' + esc(f.name) + '</button></p>'; }).join('') : '<p class="muted">None uploaded.</p>') + '</div></div>';
       el.setAttribute('data-open', id);
     });
   }
