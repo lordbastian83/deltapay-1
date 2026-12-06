@@ -8,5 +8,19 @@
       "destination": "https://delta-bridge.io/:path*",
       "statusCode": 301
     }
+  ],
+  "rewrites": [
+    {
+      "source": "/cards/fees",
+      "destination": "/cards-fees.html"
+    },
+    {
+      "source": "/cards/apply",
+      "destination": "/cards-apply.html"
+    },
+    {
+      "source": "/cards/portal",
+      "destination": "/cards-portal.html"
+    }
   ]
 }

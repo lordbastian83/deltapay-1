@@ -1,4 +1,4 @@
-// Static site on the same hostname: /, /platform, /team, /contact, /register, /terms, /privacy, /registrations (admin.html; /admin is reserved by the Functions host) and the css/js/assets.
+// Static site on the same hostname: /, /platform, /team, /contact, /register, /terms, /privacy, /registrations (admin.html; /admin is reserved by the Functions host), /cards, /cards/fees, /cards/apply, /cards/portal and the css/js/assets.
 // Less specific than the api/* routes, so those always win. Requests for www.delta-bridge.io get a 301 to the bare domain (see lib/static.js).
 const { app } = require('@azure/functions');
 const { wrap } = require('../lib/adapter');
