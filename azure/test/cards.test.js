@@ -89,7 +89,7 @@ test('header and footer on every cards page are the site ones, with the payments
     assert.equal(lf(footer(page)), lf(footer(home).replace(TAGLINE, '')), r.file + ' footer (payments tagline omitted)');
     assert.ok(!footer(page).includes('Both ways, with a person on the line'), r.file);
     assert.ok(footer(page).includes('Delta Bridge arranges payments between stablecoins and bank accounts'), r.file + ' legal line stays');
-    assert.equal(lf(ctas(page)), lf(ctas(home)), r.file + ' header actions (Speak to us, Get started -> /register)');
+    assert.equal(lf(ctas(page)), lf(ctas(home)), r.file + ' header actions (Book a call, Get started -> /register)');
     assert.match(page, /<a href="\/cards" aria-current="page">Cards<\/a>/, r.file);
   }
 });
@@ -247,7 +247,7 @@ test('copy check: contact address, one scheme logo, no decorative rule before la
 });
 
 test('card scheme: Visa only, one mark per card, no other scheme anywhere on the cards pages', () => {
-  for (const f of CARDS_FILES) assert.ok(!/mastercard|maestro|amex|american express|unionpay|discover|#EB001B|#F79E1B|#FF5F00/i.test(read(f)), f + ' carries a non-Visa scheme mark or name');
+  for (const f of CARDS_FILES) assert.ok(!/mastercard|maestro|amex|american express|unionpay|\bdiscover\b|#EB001B|#F79E1B|#FF5F00/i.test(read(f)), f + ' carries a non-Visa scheme mark or name');
   for (const f of Object.keys(VISA_MARKS)) assert.equal((read(f).match(/<svg\b/g) || []).length, 1, f);
   assert.equal((read('cards.html').match(/class="scheme"/g) || []).length, 1, 'one scheme mark on the one card');
 });

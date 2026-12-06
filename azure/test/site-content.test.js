@@ -9,7 +9,7 @@ const repo = path.resolve(__dirname, '..', '..');
 const read = (f) => fs.readFileSync(path.join(repo, f), 'utf8');
 const START = 'https://delta.vaultmoney.io/brand/deltabridge/portal/start.html';
 const PAGES = ['index.html', 'platform.html', 'team.html', 'contact.html', 'terms.html', 'privacy.html'];
-const WA = 'https://wa.me/447851304190', MAIL = 'mailto:support@delta-bridge.io', TEL = 'tel:+447851304190';
+const WA = 'https://wa.me/447851304190', MAIL = 'mailto:support@delta-bridge.io', TEL = 'tel:+447851304190', CAL = 'https://calendly.com/delta-bridge/15-min-discovery-call';
 const anchors = (html) => [...html.matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a>/g)].map((m) => ({ attrs: m[1], text: m[2].replace(/<[^>]+>/g, '').trim() }));
 const BANNED = /Delta Pay|crypto|not a bank|regulated partners|white[ -]label|cross-border|Vault ?Money|instant|guarantee|\bregulated\b|account manager/i;
 
@@ -110,7 +110,7 @@ test('/register has its own minimal header: wordmark home and WhatsApp, no site 
   assert.match(head, /^<header class="rg-top">/);
   assert.match(head, /<a class="logo" href="\/" aria-label="Delta Bridge home"><svg viewBox="0 0 1445 184"/);
   assert.match(head, /Rather talk first\?<\/span> <a href="https:\/\/wa\.me\/447851304190" target="_blank" rel="noopener">WhatsApp \+44 7851 304190<\/a>/);
-  assert.doesNotMatch(html, /class="nav-links"|class="menu-btn"|class="nav-cta"|<header class="nav"|>Speak to us<\/a>|>Get started</);
+  assert.doesNotMatch(html, /class="nav-links"|class="menu-btn"|class="nav-cta"|<header class="nav"|>Speak to us<\/a>|>Get started<|>Book a call<\/a>/);
   assert.ok(html.includes('<footer><div class="wrap">'), 'the ink footer stays');
   for (const f of [...PAGES, 'cards.html', 'cards-fees.html', 'cards-how-it-works.html', 'cards-faq.html', 'cards-apply.html', 'cards-portal.html']) {
     const p = read(f);
@@ -231,13 +231,17 @@ test('the quote, booking and waitlist forms are gone; no form on the public page
   assert.doesNotMatch(js, /data-demo|data-booking|fetch\(|XMLHttpRequest|sendBeacon/);
 });
 
-test('Speak to us: WhatsApp, email and phone on the contact page and in every footer', () => {
+test('Speak to us: Book a call, WhatsApp, email and phone on the contact page and in every footer', () => {
   const contact = read('contact.html');
   const block = contact.slice(contact.indexOf('<div class="speak" id="speak">'));
   assert.ok(contact.includes('<div class="speak" id="speak"><h2>Speak to us</h2>'));
   const links = anchors(block.slice(0, block.indexOf('</div></div>') + 12));
-  assert.deepEqual(links.map((a) => a.attrs.match(/href="([^"]+)"/)[1]), [WA, MAIL, TEL]);
-  assert.deepEqual(links.map((a) => a.text), ['WhatsApp+44 7851 304190', 'Emailsupport@delta-bridge.io', 'Phone+44 7851 304 190']);
+  assert.deepEqual(links.map((a) => a.attrs.match(/href="([^"]+)"/)[1]), [CAL, WA, MAIL, TEL]);
+  assert.deepEqual(links.map((a) => a.text), ['Book a call15-minute discovery call', 'WhatsApp+44 7851 304190', 'Emailsupport@delta-bridge.io', 'Phone+44 7851 304 190']);
+  for (const a of links.filter((x) => (x.attrs.match(/href="([^"]+)"/) || [])[1] === CAL)) {
+    assert.match(a.attrs, /target="_blank"/);
+    assert.match(a.attrs, /rel="noopener"/);
+  }
   for (const f of PAGES) {
     const html = read(f);
     const footer = html.slice(html.indexOf('<footer>'));
@@ -245,9 +249,14 @@ test('Speak to us: WhatsApp, email and phone on the contact page and in every fo
     for (const [href, text] of [[WA, 'WhatsApp +44 7851 304190'], [MAIL, 'support@delta-bridge.io'], [TEL, '+44 7851 304 190']]) {
       assert.ok(footer.includes(`href="${href}"`) && footer.includes(`>${text}</a>`), `${f}: ${href}`);
     }
-    assert.ok(html.includes('href="/contact#speak"'), f + ': header Speak to us');
+    assert.ok(html.includes(`<a class="btn sm line" href="${CAL}" target="_blank" rel="noopener">Book a call</a>`), f + ': header Book a call');
+    assert.ok(html.includes(`<a class="m-only" href="${CAL}" target="_blank" rel="noopener">Book a call</a>`), f + ': menu Book a call');
   }
-  for (const f of ['index.html', 'platform.html']) assert.ok(read(f).includes(`<a href="${WA}"`), f);
+  for (const f of ['index.html', 'platform.html']) {
+    const html = read(f);
+    assert.ok(html.includes(`<a href="${WA}"`), f);
+    assert.ok(html.includes('data-contact="calendly"'), f + ': contact section Book a call');
+  }
 });
 
 test('footer Terms and Privacy link to the stub pages, which are served and marked as placeholders', () => {
