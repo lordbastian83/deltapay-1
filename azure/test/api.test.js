@@ -69,7 +69,11 @@ test('static handler: clean URLs, redirects, api reserved, no traversal', () => 
   const g = (p, m = 'GET') => S.serve(p, m, root);
   assert.equal(g('').status, 200); assert.match(g('').headers['Content-Type'], /text\/html/);
   assert.equal(g('platform').status, 200);
-  assert.equal(g('admin').status, 200);
+  assert.equal(g('registrations').status, 200);
+  assert.deepEqual([g('admin').status, g('admin').headers.Location], [308, '/registrations']);
+  assert.deepEqual([g('admin.html').status, g('admin.html').headers.Location], [308, '/registrations']);
+  assert.deepEqual([g('registrations.html').status, g('registrations.html').headers.Location], [308, '/registrations']);
+  assert.deepEqual([g('registrations/').status, g('registrations/').headers.Location], [308, '/registrations']);
   assert.equal(g('site.js').headers['Content-Type'], 'text/javascript; charset=utf-8');
   assert.equal(g('assets/hero.jpg').headers['Content-Type'], 'image/jpeg');
   assert.deepEqual([g('platform.html').status, g('platform.html').headers.Location], [308, '/platform']);
@@ -84,7 +88,14 @@ test('static handler: clean URLs, redirects, api reserved, no traversal', () => 
 
 test('static handler serves the real site pages from the repo root', () => {
   const root = path.resolve(__dirname, '..', '..');
-  for (const p of ['', 'platform', 'team', 'contact', 'register', 'admin', 'styles.css', 'site.js', 'register.js', 'admin.js', 'favicon.svg', 'assets/hero.jpg']) {
+  for (const p of ['', 'platform', 'team', 'contact', 'register', 'registrations', 'styles.css', 'site.js', 'register.js', 'admin.js', 'favicon.svg', 'assets/hero.jpg']) {
     assert.equal(S.serve(p, 'GET', root).status, 200, p);
   }
+});
+
+test('/registrations serves the real admin.html bytes', () => {
+  const root = path.resolve(__dirname, '..', '..');
+  const r = S.serve('registrations', 'GET', root);
+  assert.equal(r.status, 200);
+  assert.ok(r.buffer.equals(fs.readFileSync(path.join(root, 'admin.html'))));
 });
