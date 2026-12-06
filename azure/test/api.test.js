@@ -36,7 +36,7 @@ test('save / load / upload / admin round trip', async () => {
   assert.equal((await H.admin(req({ action: 'list' }, { authorization: 'Bearer wrong-key-123456' }), d)).status, 401);
   assert.equal((await H.admin(req({ action: 'list' }), { ...d, env: env({ ADMIN_KEY: undefined }) })).status, 503);
   const list = (await H.admin(req({ action: 'list' }, auth), d)).json;
-  assert.equal(list.items.length, 1); assert.equal(list.items[0].files, 1); assert.equal(list.items[0].phone, '+44 20 7946 0000');
+  assert.equal(list.items.length, 1); assert.equal(list.items[0].files, 1); assert.equal(list.items[0].phone, '+44 7911 123456');
   assert.equal((await H.admin(req({ action: 'get', id: a.id }, auth), d)).json.record.id, a.id);
   const f = await H.admin(req({ action: 'file', id: a.id, kind: 'licence' }, auth), d);
   assert.equal(f.headers['Content-Type'], 'application/pdf');

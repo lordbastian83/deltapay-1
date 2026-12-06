@@ -28,7 +28,7 @@ test('intake sends the key only as x-delta-intake-key, and the right body', asyn
   assert.ok(!JSON.stringify(r).includes(KEY));
   assert.ok(!JSON.stringify(Object.entries(c.headers).filter(([k]) => k !== 'x-delta-intake-key')).includes(KEY));
   assert.equal(c.body.company, 'Harbourline Trading Ltd');
-  assert.equal(c.body.phone, '+44 20 7946 0000');
+  assert.equal(c.body.phone, '+44 7911 123456');
   assert.equal(c.body.country, 'United Kingdom');
   assert.equal(c.body.volume, '100k to 500k');
   assert.equal(c.body.ctype, 'corporate');
@@ -107,26 +107,49 @@ test('save with submit:true stores the registration and forwards it', async () =
   assert.equal((await storage.readJson(`registrations/${id}.json`)).intake.ok, true);
 });
 
-test('save+submit still stores the registration when the CRM fails, and shows the problem', async () => {
+test('save+submit still stores the registration when the CRM fails, answers non-2xx, and a retried submit re-delivers', async () => {
   const crm = mockCrm({ status: 500, json: { error: 'boom' } }); const storage = memStorage(); const deps = { storage, env: env(), fetch: crm.fetch };
   const a = await H.save(req({ data: DATA }), deps);
   const b = await H.save(req({ id: a.json.id, data: DATA, submit: true }), deps);
-  assert.equal(b.status, 200);
+  assert.equal(b.status, 502);
   assert.equal(b.json.status, 'submitted');
-  assert.equal(b.json.intake.ok, false);
+  assert.equal(b.json.id, a.json.id);
+  assert.deepEqual(b.json.intake, { ok: false, status: 502, error: 'intake_failed' });
   assert.ok(!JSON.stringify(b.json).includes(KEY));
   const rec = await storage.readJson(`registrations/${a.json.id}.json`);
   assert.equal(rec.status, 'submitted');
   assert.equal(rec.intake.ok, false);
-  // retrying through /api/intake sends the same WebsiteLeads id
+  // the browser sends again: not 409, the same record is re-delivered with the same WebsiteLeads id
+  const ok = mockCrm();
+  const c = await H.save(req({ id: a.json.id, data: DATA, step: 0, submit: true }), { ...deps, fetch: ok.fetch });
+  assert.equal(c.status, 200);
+  assert.deepEqual(c.json.intake, { ok: true, status: 200 });
+  assert.equal(ok.calls.length, 1);
+  assert.match(ok.calls[0].body.notes, new RegExp(`WebsiteLeads id: registrations/${a.json.id}$`));
+  assert.equal((await storage.readJson(`registrations/${a.json.id}.json`)).intake.ok, true);
+  // once delivered, a further submit is refused as before
+  assert.equal((await H.save(req({ id: a.json.id, data: DATA, submit: true }), { ...deps, fetch: ok.fetch })).status, 409);
+  assert.equal(ok.calls.length, 1);
+  // retrying through /api/intake also works
   const retry = await H.intake(req({ id: a.json.id }), { ...deps, fetch: mockCrm().fetch });
   assert.equal(retry.status, 200);
+});
+
+test('CRM 429, 400 and 503 on submit come back as that status, with the record kept', async () => {
+  for (const [up, want] of [[429, 429], [400, 400], [503, 502]]) {
+    const storage = memStorage(); const deps = { storage, env: env(), fetch: mockCrm({ status: up, json: { error: 'x' } }).fetch };
+    const b = await H.save(req({ data: DATA, step: 0, submit: true }), deps);
+    assert.equal(b.status, want, 'upstream ' + up);
+    assert.equal(b.json.intake.ok, false);
+    assert.equal((await storage.readJson(`registrations/${b.json.id}.json`)).intake.ok, false);
+  }
 });
 
 test('save+submit without a key stores the registration and reports intake_not_configured', async () => {
   const crm = mockCrm(); const storage = memStorage(); const deps = { storage, env: env({ DELTAPAY_INTAKE_KEY: undefined }), fetch: crm.fetch };
   const a = await H.save(req({ data: DATA }), deps);
   const b = await H.save(req({ id: a.json.id, data: DATA, submit: true }), deps);
+  assert.equal(b.status, 503);
   assert.equal(b.json.status, 'submitted');
   assert.deepEqual(b.json.intake, { ok: false, status: 503, error: 'intake_not_configured' });
   assert.equal(crm.calls.length, 0);
