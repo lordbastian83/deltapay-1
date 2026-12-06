@@ -6,9 +6,10 @@ the live site. Nothing here deploys by itself.
 ## Layout
 - `azure/` Azure Functions, programming model v4 (`@azure/functions`), Functions runtime v4. The Function App runs Node 22; the code and tests also work on Node 20. One Function App serves everything on one hostname.
   - `POST /api/save`, `/api/load`, `/api/upload`, `/api/admin`: same routes, JSON and error shapes as `api/*.js`, so the existing
-    browser code (`register.js`, `admin.js`) works unchanged.
+    browser code (`admin.js`) works unchanged. The website's own registration form (`register.js`) has been retired.
   - `POST /api/intake`: server-side CRM intake proxy (see below).
-  - Static site at `/`, `/platform`, `/team`, `/contact`, `/register`, `/registrations` plus css, js and `assets/`. Clean URLs as in
+  - Static site at `/`, `/platform`, `/team`, `/contact`, `/terms`, `/privacy`, `/registrations` plus css, js and `assets/`.
+    `/register` and `/register.html` 302 to the onboarding start page (`START_URL` in `site.js`). Clean URLs as in
     `vercel.json` (`/platform.html` and trailing slashes redirect). `/api/*` is reserved for the functions.
 - Storage is Azure Blob Storage with the same paths as before: `registrations/<id>.json` and `docs/<id>/<kind>.<ext>`.
 - `azure/scripts/prepare-static.js` copies the pages and assets into `azure/public` (git-ignored) at deploy time. No content changes.

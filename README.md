@@ -4,8 +4,11 @@ Static site (no build step) plus a small registration backend, deployed on Verce
 
 ## Pages
 - `/` `/platform` `/team` `/contact` — marketing site
-- `/register` — business registration, six steps, saved as people type
-- `/admin` — team view of registrations (needs the admin key)
+- `/terms` `/privacy` — stub pages until the final copy is supplied
+- `/register` — retired: redirects to the onboarding start page (`START_URL` in `site.js`, the only place it is set).
+  Every "Open an account / Get started / Get a quote" link carries `data-start` and is pointed at it by `site.js`.
+- `/registrations` (on Azure; `/admin` on Vercel) — team view of earlier registrations (needs the admin key)
+- Contact: one route, "Speak to us" — WhatsApp +44 7851 304190, support@delta-bridge.io, +44 7851 304 190.
 
 ## One-time setup in Vercel (needed before registrations are stored)
 1. Project → **Storage** → **Create** → **Blob**. Choose **Private** access. Connect it to this project (all environments).
@@ -27,7 +30,6 @@ shows an error rather than pretending it went through.
 ## Before pointing a real domain at this
 - Remove `<meta name="robots" content="noindex, nofollow">` from the pages when you want search engines in.
 - Replace the stand-in team portraits and photos.
-- Connect the quote, booking and waitlist forms on the marketing pages (they do not send yet).
 - Replace the sample EUR and GBP rates in `site.js` with a live feed.
-- Add a privacy notice page and link it from `/register`.
+- Replace the `/terms` and `/privacy` stub copy.
 - Have the compliance and footer wording checked.
