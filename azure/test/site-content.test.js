@@ -81,10 +81,28 @@ test('client copy rules on the register page, its scripts and styles', () => {
   }
   assert.match(read('register.html'), /<html lang="en-GB">/);
   assert.match(read('register.html'), /stablecoins/);
-  // the gold phrase is upright: no <em>/<i> in the headline and no italic on .gold
+  // the headline phrase (class still .gold) is upright Delta Blue: no <em>/<i> in the headline, no italic, no gold token
   assert.doesNotMatch(read('register.html').match(/<h1>[\s\S]*?<\/h1>/)[0], /<em>|<i>/);
-  assert.match(read('register.css'), /\.rg \.gold\{color:var\(--rg-gold\);font-style:normal\}/);
-  assert.match(read('register.css'), /--rg-gold:#E6B84A/);
+  assert.match(read('register.css'), /\.rg \.gold\{color:var\(--blue\);font-style:normal\}/);
+  assert.doesNotMatch(read('register.css'), /--rg-gold/);
+  // "Send my details" is the same primary as the header's Get started
+  assert.match(read('register.css'), /\.rg-btn\{[^}]*background:var\(--blue\);color:var\(--white\)/);
+  assert.match(read('register.css'), /\.rg-btn:hover\{background:var\(--blue-dark\)\}/);
+});
+
+test('no Vault Gold (#E6B84A, any casing) in any stylesheet shipped with the site', () => {
+  const css = [];
+  const walk = (dir) => {
+    for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+      if (e.name === 'node_modules' || e.name === '.git') continue;
+      const p = path.join(dir, e.name);
+      if (e.isDirectory()) walk(p);
+      else if (/\.css$/i.test(e.name)) css.push(p);
+    }
+  };
+  walk(repo);
+  for (const f of ['styles.css', 'register.css', 'admin.css']) assert.ok(css.includes(path.join(repo, f)), `scanned ${f}`);
+  for (const f of css) assert.doesNotMatch(fs.readFileSync(f, 'utf8'), /#e6b84a/i, path.relative(repo, f));
 });
 
 test('every onboarding CTA (data-start) links to /register; nothing links to the old quote form or waitlist', () => {
