@@ -50,28 +50,115 @@ test('vercel.json serves /register as a clean URL and redirects nothing but www'
   assert.doesNotMatch(JSON.stringify(v.rewrites || []), /register/);
 });
 
-test('the register page: one short form with the agreed fields, honeypot, small print, no steps and no autosave to the server', () => {
+test('the register page: two short steps with the agreed fields, honeypot, small print; saves only at Continue and Send', () => {
   const html = read('register.html'), js = read('register.js');
   for (const n of ['ctype', 'name', 'email', 'cc', 'phone', 'company', 'regCountry', 'services', 'monthly', 'message', 'website2']) assert.match(html, new RegExp(`name="${n}"`), n);
   assert.match(html, /<input type="radio" name="ctype" value="company" checked>/);
   assert.match(html, /<input id="f-website2" name="website2" type="text" tabindex="-1" autocomplete="off">/);
   assert.match(html, /<textarea id="f-message" name="message"[^>]*maxlength="500"/);
-  assert.match(html, /<button class="rg-btn" type="submit" id="send">Send my details<\/button>/);
-  assert.ok(html.includes('By sending this you agree to our <a href="/terms">Terms</a> and <a href="/privacy">Privacy Policy</a>.'));
-  assert.match(html, /We will reply from support@delta-bridge\.io and send a secure link for the full onboarding pack\./);
+  // step 1: Start with you, Continue with an arrow, the honest line about saving
+  const s1 = html.slice(html.indexOf('<div class="rg-step" id="step1">'), html.indexOf('<div class="rg-step" id="step2"'));
+  assert.match(s1, /<h2 id="h-step1" tabindex="-1">Start with you<\/h2>/);
+  for (const n of ['ctype', 'name', 'email', 'cc', 'phone']) assert.match(s1, new RegExp(`name="${n}"`), 'step 1 has ' + n);
+  for (const n of ['company', 'regCountry', 'services', 'monthly', 'message']) assert.doesNotMatch(s1, new RegExp(`name="${n}"`), 'step 1 has no ' + n);
+  assert.match(s1, /<button class="rg-btn" type="submit" id="next">Continue<svg[^>]*aria-hidden="true">/);
+  assert.ok(s1.includes('We save your contact details when you press Continue, so a person can follow up if you stop here.'));
+  assert.ok(s1.includes('Your secure link goes here.') && s1.includes('For WhatsApp or a quick call.'));
+  // step 2: Now the business, Back, cards with sub-lines, pills, the folded note, Send
+  const s2 = html.slice(html.indexOf('<div class="rg-step" id="step2"'), html.indexOf('</form>'));
+  assert.match(s2, /<button class="rg-back" type="button" id="back">/);
+  assert.match(s2, /<h2 id="h-step2" tabindex="-1">Now the business<\/h2>/);
+  for (const v of ['Stablecoins to local currency', 'Local currency to stablecoins', 'Pay suppliers directly', 'Not sure yet']) {
+    assert.match(s2, new RegExp(`<input type="checkbox" name="services" value="${v}">.*?<span class="t">${v}</span><span class="s">[^<]+</span>`), v);
+  }
+  assert.deepEqual([...s2.matchAll(/name="monthly" value="([^"]+)"/g)].map((m) => m[1]), ['Under 50k', '50k to 250k', '250k to 1m', 'Over 1m']);
+  assert.match(s2, /Roughly how much a month\? \(USD\) <span class="opt">Optional<\/span>/);
+  assert.match(s2, /<button class="rg-more" type="button" id="note-btn" aria-expanded="false" aria-controls="w-note">/);
+  assert.match(s2, /<div id="w-note" hidden>/);
+  assert.match(s2, /<button class="rg-btn" type="submit" id="send">Send my details<\/button>/);
+  assert.ok(s2.includes('We reply from support@delta-bridge.io with your secure link. By sending you agree to our <a href="/terms">Terms</a> and <a href="/privacy">Privacy Policy</a>.'));
+  // progress, errors, thank you
+  assert.match(html, /<p class="rg-prog-l" id="prog" aria-live="polite"><span id="prog-step">Step 1 of 2<\/span><span id="prog-time">About 2 minutes<\/span><\/p>/);
   assert.match(html, /<div class="rg-banner" id="banner" role="alert"/);
   for (const f of ['name', 'email', 'phone', 'company']) assert.match(html, new RegExp(`aria-describedby="e-${f}[" ]`), f);
-  assert.match(html, /<h1>[^<]+<span class="gold">[^<]+<\/span><\/h1>/);
+  assert.match(html, /<h1>Two minutes now\. <span class="gold">A person takes it from there\.<\/span><\/h1>/);
+  assert.match(html, /<p class="rg-eyebrow">Open an account<\/p>/);
+  assert.ok(html.includes('Four details to start. No documents, no account numbers, nothing to upload at this stage.'));
+  for (const t of ['Read by a person, not a bot', 'Delta Bridge does not hold client funds', 'Your details are used for this application only']) {
+    assert.match(html, new RegExp(`<li><svg[^>]*aria-hidden="true">.*?</svg>${t}</li>`), t);
+  }
+  assert.match(html, /<a class="rg-btn" href="https:\/\/wa\.me\/447851304190"[^>]*>Message us on WhatsApp<\/a>/);
+  assert.match(html, /<a class="rg-btn line" href="\/">Back to the site<\/a>/);
+  assert.ok(html.includes('Nothing in your inbox? Check junk, or message us and we will resend it.'));
   assert.match(html, /<script src="\/register-phone\.js" defer><\/script>\s*<script src="\/register\.js" defer><\/script>/);
-  // one screen: no rail, steps, progress bar or saving as you go
-  assert.doesNotMatch(html + js, /Saves as you go|Save and exit|class="rail"|id="prog"|Step \d of/i);
   assert.doesNotMatch(html + read('register.css'), /class="rule"|eyebrow[^{]*::before/);
-  // the only request is the submit
+  // the visitor's name and company are written as text, never as HTML
+  assert.match(js, /\$\('done-h'\)\.textContent = 'Thanks, ' \+ first/);
+  assert.doesNotMatch(js, /done-h'\)\.innerHTML|done-for'\)\.innerHTML/);
+  // one place talks to the server, only /api/save, only from Continue (partial) and Send (submit)
   assert.equal(js.match(/fetch\(/g).length, 1);
   assert.match(js, /fetch\('\/api\/save'/);
-  assert.match(js, /submit: true/);
-  assert.doesNotMatch(js, /\/api\/(load|upload|intake)/);
+  assert.match(js, /step: 1, partial: true/);
+  assert.match(js, /step: 2, submit: true/);
+  assert.doesNotMatch(js, /\/api\/(load|upload|intake)|sendBeacon|XMLHttpRequest/);
   assert.match(js, /localStorage/);
+});
+
+test('/register has its own minimal header: wordmark home and WhatsApp, no site nav or menu; the other pages keep theirs', () => {
+  const html = read('register.html');
+  const head = html.slice(html.indexOf('<header'), html.indexOf('</header>'));
+  assert.match(head, /^<header class="rg-top">/);
+  assert.match(head, /<a class="logo" href="\/" aria-label="Delta Bridge home"><svg viewBox="0 0 1445 184"/);
+  assert.match(head, /Rather talk first\?<\/span> <a href="https:\/\/wa\.me\/447851304190" target="_blank" rel="noopener">WhatsApp \+44 7851 304190<\/a>/);
+  assert.doesNotMatch(html, /class="nav-links"|class="menu-btn"|class="nav-cta"|<header class="nav"|>Speak to us<\/a>|>Get started</);
+  assert.ok(html.includes('<footer><div class="wrap">'), 'the ink footer stays');
+  for (const f of [...PAGES, 'cards.html', 'cards-fees.html', 'cards-apply.html', 'cards-portal.html']) {
+    const p = read(f);
+    assert.match(p, /<nav class="nav-links" id="menu" aria-label="Main">/, f);
+    assert.match(p, /<a href="\/cards"[^>]*>Cards<\/a>/, f);
+    assert.match(p, /class="menu-btn"/, f);
+  }
+  // the cards generator only renders the four cards pages, so it never puts the nav back into register.html
+  const B = require('../scripts/build-cards');
+  assert.deepEqual(B.PAGES, ['cards.html', 'cards-fees.html', 'cards-apply.html', 'cards-portal.html']);
+  assert.equal(B.render('register.html', html), html);
+});
+
+test('thank you: "Have these ready for the pack" follows the Delta Bridge pack (requiredDocs), by type and UAE', () => {
+  const html = read('register.html');
+  const list = (id) => {
+    const from = html.indexOf(`<ul id="${id}"`);
+    return [...html.slice(from, html.indexOf('</ul>', from)).matchAll(/<li([^>]*)>([\s\S]*?)<\/li>/g)].map((m) => ({ attrs: m[1], html: m[2], text: m[2].replace(/<[^>]+>/g, '') }));
+  };
+  const co = list('ready-company'), ind = list('ready-individual');
+  const always = co.filter((x) => !/data-uae/.test(x.attrs));
+  assert.deepEqual(always.map((x) => x.html.replace(/<span data-uae hidden>[^<]*<\/span>/, '').replace(/<[^>]+>/g, '')), [
+    'Certificate of incorporation, or of formation or registration',
+    'Articles of association, the current version',
+    'Register of shareholders, showing each holding in percent',
+    'Register of directors, or a registry extract listing them',
+    'Proof of business address, dated within the last 3 months',
+    'The last 3 months of company bank statements',
+    'For each director and each owner of 25% or more: passport or ID, and proof of home address (a utility bill or bank statement dated within 3 months)',
+    'Latest filed accounts, if you have them',
+  ]);
+  // UAE only: trade licence, good standing, and the memorandum wording; hidden until the country is the UAE
+  const uae = co.filter((x) => /data-uae/.test(x.attrs));
+  assert.deepEqual(uae.map((x) => x.text.split(',')[0]), ['Your trade licence', 'Certificate of good standing']);
+  for (const x of uae) assert.match(x.attrs, /data-uae hidden/);
+  assert.match(uae[1].text, /issued in the last 3 months/);
+  assert.match(html, /<span data-not-uae>Articles of association<\/span><span data-uae hidden>Memorandum and articles of association<\/span>/);
+  assert.deepEqual(ind.map((x) => x.text), ['Your passport or ID, front and back for a national ID card',
+    'Proof of your home address, a utility bill or bank statement dated within 3 months',
+    'If you have it: evidence of where your money comes from, such as a payslip or a statement showing it arriving']);
+  assert.match(html, /<ul id="ready-individual" hidden>/);
+  assert.ok(html.includes('Other items may be asked depending on your answers.'));
+  // the page switches lists by type, and shows the UAE items only for a company registered in the UAE
+  const js = read('register.js');
+  assert.match(js, /uae = !ind && d\.regCountry === 'United Arab Emirates'/);
+  assert.match(js, /\$\('ready-company'\)\.hidden = ind; \$\('ready-individual'\)\.hidden = !ind;/);
+  // the shared ink footer keeps its Compliance link; nothing above it, and nothing in the script or styles, uses these words
+  assert.doesNotMatch(html.slice(0, html.indexOf('<footer>')) + js + read('register.css'), /\bKYC\b|\bAML\b|compliance/i);
 });
 
 test('client copy rules on the register page, its scripts and styles', () => {
@@ -81,10 +168,37 @@ test('client copy rules on the register page, its scripts and styles', () => {
   }
   assert.match(read('register.html'), /<html lang="en-GB">/);
   assert.match(read('register.html'), /stablecoins/);
-  // the gold phrase is upright: no <em>/<i> in the headline and no italic on .gold
+  // the headline phrase (class still .gold) is upright Delta Blue: no <em>/<i> in the headline, no italic, no gold token
   assert.doesNotMatch(read('register.html').match(/<h1>[\s\S]*?<\/h1>/)[0], /<em>|<i>/);
-  assert.match(read('register.css'), /\.rg \.gold\{color:var\(--rg-gold\);font-style:normal\}/);
-  assert.match(read('register.css'), /--rg-gold:#E6B84A/);
+  assert.match(read('register.css'), /\.rg \.gold\{color:var\(--blue\);font-style:normal\}/);
+  assert.doesNotMatch(read('register.css'), /--rg-gold/);
+  assert.doesNotMatch(read('register.css'), /italic/);
+  assert.doesNotMatch(read('register.html').slice(0, read('register.html').indexOf('<footer>')), /<em>|<i>|font-style/);
+  // "Send my details" is the same primary as the header's Get started
+  assert.match(read('register.css'), /\.rg-btn\{[^}]*background:var\(--blue\);color:var\(--white\)/);
+  assert.match(read('register.css'), /\.rg-btn:hover\{background:var\(--blue-dark\)\}/);
+});
+
+test('no Vault Gold (#E6B84A, any casing) in any stylesheet shipped with the site', () => {
+  const css = [];
+  const walk = (dir) => {
+    for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+      if (e.name === 'node_modules' || e.name === '.git') continue;
+      const p = path.join(dir, e.name);
+      if (e.isDirectory()) walk(p);
+      else if (/\.css$/i.test(e.name)) css.push(p);
+    }
+  };
+  walk(repo);
+  for (const f of ['styles.css', 'register.css', 'admin.css', 'cards.css']) assert.ok(css.includes(path.join(repo, f)), `scanned ${f}`);
+  // cards.css: Cards pages, own design, outside the /register brief; flagged for CCO. Nothing else may carry the gold.
+  const ALLOW = ['cards.css'];
+  assert.deepEqual(ALLOW, ['cards.css']);
+  const gold = css.filter((f) => /#e6b84a/i.test(fs.readFileSync(f, 'utf8'))).map((f) => path.relative(repo, f).split(path.sep).join('/'));
+  assert.deepEqual(gold.filter((f) => !ALLOW.includes(f)), [], 'Vault Gold outside the allow-list');
+  for (const f of ['styles.css', 'register.css', 'admin.css']) assert.doesNotMatch(read(f), /#e6b84a/i, f);
+  // and none in the register page or its scripts
+  for (const f of ['register.html', 'register.js', 'register-phone.js']) assert.doesNotMatch(read(f), /#e6b84a|--rg-gold/i, f);
 });
 
 test('every onboarding CTA (data-start) links to /register; nothing links to the old quote form or waitlist', () => {
@@ -99,7 +213,7 @@ test('every onboarding CTA (data-start) links to /register; nothing links to the
     }
     assert.doesNotMatch(html, /#quote|#waitlist|href="#"/, f);
   }
-  assert.ok(n >= 7 * 3, 'header, mobile menu and footer CTAs on every page');
+  assert.ok(n >= PAGES.length * 3 + 1, 'header, mobile menu and footer CTAs on every page, plus the footer one on /register (its header has no nav)');
 });
 
 test('the quote, booking and waitlist forms are gone; no form on the public pages can submit', () => {
