@@ -1,0 +1,18 @@
+{
+  "name": "deltabridge-site-azure",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Azure Functions (Node 20, v4 model) port of the Delta Bridge site API, plus a static-file handler. The Vercel api/ folder is untouched.",
+  "main": "src/functions/*.js",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "prepare-static": "node scripts/prepare-static.js",
+    "start": "func start",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "@azure/functions": "^4.5.0",
+    "@azure/identity": "^4.4.0",
+    "@azure/storage-blob": "^12.24.0"
+  }
+}
