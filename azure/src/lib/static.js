@@ -7,6 +7,10 @@ const path = require('path');
 const PAGES = new Set(['index', 'platform', 'team', 'contact', 'register', 'registrations']);
 // The Functions host reserves /admin, so the team page (admin.html) is served at /registrations; /admin and /admin.html redirect there.
 const FILE_FOR = { registrations: 'admin.html' };
+// The cards pages live under /cards. They are flat files in the repo root (cards.html, cards-fees.html ...) so prepare-static copies
+// them with the rest, and the nested clean URLs map onto them here (and in vercel.json rewrites for the Vercel fallback).
+const CARDS = { 'cards': 'cards.html', 'cards/fees': 'cards-fees.html', 'cards/apply': 'cards-apply.html', 'cards/portal': 'cards-portal.html' };
+const CARDS_FILE = Object.fromEntries(Object.entries(CARDS).map(([url, file]) => [file, '/' + url]));
 const TYPES = {
   '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
   '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.ico': 'image/x-icon', '.webp': 'image/webp',
@@ -33,10 +37,13 @@ function serve(rawPath, method, root = staticRoot()) {
   if (p === 'index' || p === 'index.html') return redirect('/');
   if (p === 'admin' || p === 'admin.html' || p === 'registrations.html') return redirect('/registrations');
   if (p.endsWith('.html') && PAGES.has(p.slice(0, -5))) return redirect('/' + p.slice(0, -5));
+  if (CARDS_FILE[p]) return redirect(CARDS_FILE[p]);                               // /cards-fees.html -> /cards/fees
+  if (p.startsWith('cards/') && p.endsWith('.html') && CARDS[p.slice(0, -5)]) return redirect('/' + p.slice(0, -5));
 
   let file;
   if (p === '') file = 'index.html';
   else if (PAGES.has(p)) file = FILE_FOR[p] || p + '.html';
+  else if (CARDS[p]) file = CARDS[p];
   else if (/^[A-Za-z0-9_-]+\.(css|js|svg|ico)$/.test(p)) file = p;          // site.js, styles.css, favicon.svg ...
   else if (/^assets\/[A-Za-z0-9_.-]+\.(png|jpg|jpeg|svg|webp|ico)$/.test(p)) file = p;
   else return text(404, 'Not found');
@@ -52,4 +59,4 @@ function serve(rawPath, method, root = staticRoot()) {
   };
 }
 
-module.exports = { serve, staticRoot, PAGES };
+module.exports = { serve, staticRoot, PAGES, CARDS };

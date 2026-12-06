@@ -1,4 +1,18 @@
 {
   "cleanUrls": true,
-  "trailingSlash": false
+  "trailingSlash": false,
+  "rewrites": [
+    {
+      "source": "/cards/fees",
+      "destination": "/cards-fees.html"
+    },
+    {
+      "source": "/cards/apply",
+      "destination": "/cards-apply.html"
+    },
+    {
+      "source": "/cards/portal",
+      "destination": "/cards-portal.html"
+    }
+  ]
 }

@@ -8,7 +8,8 @@
   "scripts": {
     "prepare-static": "node scripts/prepare-static.js",
     "start": "func start",
-    "test": "node --test"
+    "test": "node --test",
+    "build-cards": "node scripts/build-cards.js"
   },
   "dependencies": {
     "@azure/functions": "^4.5.0",

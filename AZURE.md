@@ -8,7 +8,7 @@ the live site. Nothing here deploys by itself.
   - `POST /api/save`, `/api/load`, `/api/upload`, `/api/admin`: same routes, JSON and error shapes as `api/*.js`, so the existing
     browser code (`register.js`, `admin.js`) works unchanged.
   - `POST /api/intake`: server-side CRM intake proxy (see below).
-  - Static site at `/`, `/platform`, `/team`, `/contact`, `/register`, `/registrations` plus css, js and `assets/`. Clean URLs as in
+  - Static site at `/`, `/platform`, `/team`, `/contact`, `/register`, `/registrations`, `/cards`, `/cards/fees`, `/cards/apply`, `/cards/portal` plus css, js and `assets/`. The cards pages are flat files (`cards*.html`); the CRM links live in `cards-config.js` and the fee figures in `cards-fees-data.js` (edit, then `npm run build-cards` in `azure/`). Clean URLs as in
     `vercel.json` (`/platform.html` and trailing slashes redirect). `/api/*` is reserved for the functions.
 - Storage is Azure Blob Storage with the same paths as before: `registrations/<id>.json` and `docs/<id>/<kind>.<ext>`.
 - `azure/scripts/prepare-static.js` copies the pages and assets into `azure/public` (git-ignored) at deploy time. No content changes.
