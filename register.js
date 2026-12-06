@@ -17,15 +17,11 @@
   var HELP = 'We could not send your details just now. Your answers are still here: try again, or email support@delta-bridge.io or message us on WhatsApp +44 7851 304190.';
   var SAVE_HELP = 'We could not save your details just now. Try again, or message us on WhatsApp +44 7851 304190.';
   var BUSY = 'Too many tries in a short time. Wait a minute and try again, or message us on WhatsApp +44 7851 304190.';
-<<<<<<< HEAD
-  var MSG = { name: 'Enter your full name', email: 'Enter a valid email address', company: 'Enter your company name', phoneEmpty: 'Enter your mobile number',
+  var MSG = { name: 'Enter your name', email: 'Enter a full email address, for example name@company.com', company: 'Enter your company name',
+    phoneEmpty: 'Enter your mobile number, for example 07700 900123',
     plain: 'Use plain text only, with no links and no < or > signs' };
   // A name or company name the API refuses (400 plain_text_required): angle brackets, a script or data: scheme, a link.
   var NOT_PLAIN = /[<>]|\b(?:java|vb)script\s*:|\bdata:\S|:\/\//i;
-=======
-  var MSG = { name: 'Enter your name', email: 'Enter a full email address, for example name@company.com', company: 'Enter your company name',
-    phoneEmpty: 'Enter your mobile number, for example 07700 900123' };
->>>>>>> origin/main
   var CONTACT_FIELDS = ['ctype', 'name', 'email', 'cc', 'dial', 'phone'];
 
   var trim = function (v) { return String(v == null ? '' : v).trim(); };
