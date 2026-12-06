@@ -4,7 +4,7 @@
 const fs = require('fs');
 const path = require('path');
 
-const PAGES = new Set(['index', 'platform', 'team', 'contact', 'register', 'registrations']);
+const PAGES = new Set(['index', 'platform', 'team', 'contact', 'register', 'terms', 'privacy', 'registrations']);
 // The Functions host reserves /admin, so the team page (admin.html) is served at /registrations; /admin and /admin.html redirect there.
 const FILE_FOR = { registrations: 'admin.html' };
 const TYPES = {

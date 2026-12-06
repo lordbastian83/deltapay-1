@@ -6,10 +6,12 @@ the live site. Nothing here deploys by itself.
 ## Layout
 - `azure/` Azure Functions, programming model v4 (`@azure/functions`), Functions runtime v4. The Function App runs Node 22; the code and tests also work on Node 20. One Function App serves everything on one hostname.
   - `POST /api/save`, `/api/load`, `/api/upload`, `/api/admin`: same routes, JSON and error shapes as `api/*.js`, so the existing
-    browser code (`register.js`, `admin.js`) works unchanged.
+    browser code (`admin.js`) works unchanged. The `/register` enquiry form (`register.js`) posts to `/api/save` once, on Send.
   - `POST /api/intake`: server-side CRM intake proxy (see below).
-  - Static site at `/`, `/platform`, `/team`, `/contact`, `/register`, `/registrations` plus css, js and `assets/`. Clean URLs as in
-    `vercel.json` (`/platform.html` and trailing slashes redirect). `/api/*` is reserved for the functions.
+  - Static site at `/`, `/platform`, `/team`, `/contact`, `/register`, `/terms`, `/privacy`, `/registrations` plus css, js and `assets/`.
+    Clean URLs as in `vercel.json` (`/register.html`, `/platform.html` and trailing slashes 308 to the clean URL). `/api/*` is reserved for the functions.
+  - `register-phone.js` (repo root, copied to `azure/public`) holds the phone rules; the API loads the same file
+    (`src/lib/phone.js`), so the browser and the server agree on what a valid number is.
 - Storage is Azure Blob Storage with the same paths as before: `registrations/<id>.json` and `docs/<id>/<kind>.<ext>`.
 - `azure/scripts/prepare-static.js` copies the pages and assets into `azure/public` (git-ignored) at deploy time. No content changes.
 
@@ -35,9 +37,17 @@ and the managed certificate for the apex domain is free.
 
 ## CRM intake
 Follows the intake contract (key as `x-delta-intake-key` only, `x-delta-client-ip` from the first hop of `x-forwarded-for`).
-- On `POST /api/save` with `submit: true` the registration is stored first, then forwarded. If the CRM call fails the
-  registration is still stored; the save response carries `intake: { ok, status, error? }` (no secrets) and the record
-  keeps the outcome for the team view.
+- On `POST /api/save` with `submit: true` the answers are checked first: a valid email, a company name (for
+  `ctype: "individual"` it may be empty and the person's name is sent as the company, as the CRM's start form allows),
+  and a mobile number of the right length for its country. If anything is missing the answer is
+  `400 {"error": "company_and_email_required" | "email_required" | "phone_invalid", "fields": [...], "status": "draft"}`,
+  the CRM is not called and the record (if one exists) stays a draft.
+- A valid submit is stored first, then forwarded. The CRM gets the phone as `"<dial> <national digits grouped>"`
+  (e.g. `+44 7911 123456`) and the visitor's message in the notes, as one plain line above the WebsiteLeads id line.
+- If the CRM call fails the registration is still stored with `intake.ok: false`, and the save answers with the
+  failure status (`502`, `503`, `429`, `400`), body `{ ok: false, id, reference, status: "submitted", intake: { ok, status, error } }`
+  (no secrets), so the page shows the problem. Sending `submit: true` again on that record re-delivers it; only a record
+  the CRM accepted answers `409 already_submitted`.
 - `POST /api/intake {"id": "<32-hex>"}` retries or sends a stored registration. Retries carry the same
   `WebsiteLeads id: registrations/<id>` line, which the CRM dedupes on.
 - A request header `X-Vault-Dry-Run` is passed through unchanged. The CRM then answers `200 {ok:true, dryRun:true}` and

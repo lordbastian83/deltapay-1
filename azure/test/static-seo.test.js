@@ -7,7 +7,7 @@ const S = require('../src/lib/static');
 
 const repo = path.resolve(__dirname, '..', '..');
 const g = (p, opts) => S.serve(p, 'GET', repo, opts);
-const PUBLIC = { '': 'index', platform: 'platform', team: 'team', contact: 'contact', register: 'register' };
+const PUBLIC = { '': 'index', platform: 'platform', team: 'team', contact: 'contact', register: 'register', terms: 'terms', privacy: 'privacy' };
 
 test('new root files are served with the right content types', () => {
   const want = {
@@ -42,10 +42,11 @@ test('other root file types and paths stay blocked', () => {
   assert.equal(g('nope.png').status, 404);
 });
 
-test('sitemap lists the five public pages only; robots points at it and blocks /registrations and /api', () => {
+test('sitemap lists the seven public pages, /register included; robots points at it and blocks /registrations and /api', () => {
   const sm = g('sitemap.xml').buffer.toString();
   const locs = [...sm.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]);
-  assert.deepEqual(locs, ['https://delta-bridge.io/', 'https://delta-bridge.io/platform', 'https://delta-bridge.io/team', 'https://delta-bridge.io/contact', 'https://delta-bridge.io/register']);
+  assert.deepEqual(locs, ['https://delta-bridge.io/', 'https://delta-bridge.io/platform', 'https://delta-bridge.io/team', 'https://delta-bridge.io/contact', 'https://delta-bridge.io/register', 'https://delta-bridge.io/terms', 'https://delta-bridge.io/privacy']);
+  for (const loc of locs) assert.equal(g(loc.replace('https://delta-bridge.io/', '')).status, 200, loc);
   assert.doesNotMatch(sm, /registrations|admin|\/api/);
   const rb = g('robots.txt').buffer.toString();
   assert.match(rb, /^Disallow: \/registrations$/m);
@@ -126,12 +127,14 @@ test('prepare-static copies the new files into azure/public', () => {
   const existed = fs.existsSync(out);
   execFileSync(process.execPath, [path.join(repo, 'azure', 'scripts', 'prepare-static.js')], { stdio: 'pipe' });
   try {
-    for (const f of ['index.html', 'admin.html', 'favicon.svg', 'favicon.ico', 'favicon-32x32.png', 'apple-touch-icon.png', 'og-image.png', 'sitemap.xml', 'robots.txt', 'assets/hero.jpg']) {
+    for (const f of ['index.html', 'register.html', 'register.js', 'register.css', 'register-phone.js', 'terms.html', 'privacy.html', 'admin.html', 'site.js', 'favicon.svg', 'favicon.ico', 'favicon-32x32.png', 'apple-touch-icon.png', 'og-image.png', 'sitemap.xml', 'robots.txt', 'assets/hero.jpg']) {
       assert.ok(fs.existsSync(path.join(out, f)), f);
     }
     assert.ok(!fs.existsSync(path.join(out, 'package.json')));
     const r = S.serve('robots.txt', 'GET', out);
     assert.equal(r.status, 200);
+    for (const p of ['register', 'terms', 'privacy']) assert.equal(S.serve(p, 'GET', out).status, 200, p);
+    assert.ok(fs.readFileSync(path.join(out, 'register-phone.js')).equals(fs.readFileSync(path.join(repo, 'register-phone.js'))), 'the API loads the same phone rules');
   } finally {
     if (!existed) fs.rmSync(out, { recursive: true, force: true });
   }

@@ -26,6 +26,7 @@ async function save(req, deps) {
   try {
     const b = C.body(req);
     if (JSON.stringify(b).length > 60000) return C.send(413, { error: 'too_large' });
+    const submit = b.submit === true;
     let id = b.id, rec = null;
     if (id) {
       if (!C.ID_RE.test(id)) return C.send(400, { error: 'bad_id' });
@@ -33,20 +34,37 @@ async function save(req, deps) {
       if (!rec) return C.send(404, { error: 'not_found' });
     } else {
       const d = b.data || {};
-      if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(String(d.email || ''))) return C.send(400, { error: 'email_required' });
+      if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(String(d.email || ''))) {
+        // Nothing is stored without an email. A submit is told every field to fix, not just the email.
+        if (!submit) return C.send(400, { error: 'email_required' });
+        const bad = intake.check(d);
+        return C.send(400, { error: bad.error, fields: bad.fields, status: 'draft' });
+      }
       id = C.newId();
       rec = { id, reference: C.reference(id), createdAt: new Date().toISOString(), status: 'draft', step: 0, data: {}, files: [] };
     }
     const now = new Date().toISOString();
     let submitting = false;
-    if (rec.status === 'submitted') {
+    // A submitted registration the CRM never accepted (it failed, or only a dry run was sent) can be sent again.
+    const delivered = rec.status === 'submitted' && !!(rec.intake && rec.intake.ok);
+    if (rec.status === 'submitted' && (delivered || !submit)) {
       // After sending, only a call request can be added.
       if (!b.callRequest) return C.send(409, { error: 'already_submitted', reference: rec.reference });
       rec.callRequest = Object.assign(C.clean(b.callRequest) || {}, { at: now });
     } else {
       if (b.data) rec.data = C.clean(b.data) || {};
       if (Number.isInteger(b.step)) rec.step = Math.max(0, Math.min(8, b.step));
-      if (b.submit === true) { rec.status = 'submitted'; rec.submittedAt = now; submitting = true; }
+      if (submit) {
+        // Checked before the status changes: a registration the CRM would refuse stays a draft, and the browser
+        // is told which fields to fix.
+        const bad = intake.check(rec.data);
+        if (bad) {
+          rec.status = 'draft'; delete rec.submittedAt; rec.updatedAt = now;
+          await deps.storage.writeJson(C.recPath(id), rec);
+          return C.send(400, { error: bad.error, fields: bad.fields, id, reference: rec.reference, status: 'draft' });
+        }
+        rec.status = 'submitted'; rec.submittedAt = now; submitting = true;
+      }
     }
     rec.updatedAt = now;
     await deps.storage.writeJson(C.recPath(id), rec); // stored first: a CRM failure never loses the registration
@@ -55,6 +73,9 @@ async function save(req, deps) {
       const r = await deliver(rec, req, deps);
       out.intake = Object.assign({ ok: r.ok, status: r.http }, r.ok ? {} : { error: r.body.error });
       if (r.ok && r.body.dryRun) out.intake.dryRun = true;
+      // Not delivered: answer with the CRM's status (502, 503, 429, 400...) so the page shows the problem. The
+      // registration is kept, intake.ok stays false, and sending it again retries.
+      if (!r.ok) { out.ok = false; return C.send(r.http, out); }
     }
     return C.send(200, out);
   } catch (e) {

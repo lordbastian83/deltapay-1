@@ -2,15 +2,21 @@
 // The key comes from app settings only. It is sent only as the x-delta-intake-key header and is never
 // returned, logged or put in a URL. No x-vm-forward-secret and no tenant field is sent.
 const { clientIp } = require('./core');
+const Phone = require('./phone');
 
 const DEFAULT_URL = 'https://crm.delta-bridge.io/api/onboard/dp/intake';
 const t = (v, n) => String(v == null ? '' : v).trim().slice(0, n);
+const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+// One line of plain text: control characters and angle brackets dropped, whitespace collapsed. A visitor's message
+// therefore cannot add lines of its own (such as a second WebsiteLeads id line) to the notes.
+const oneLine = (v, n) => String(v == null ? '' : v).replace(/[\u0000-\u001f\u007f<>]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n);
 
 function notes(rec) {
   const d = rec.data || {};
   const idLine = `WebsiteLeads id: registrations/${rec.id}`;
   const bits = [
     rec.reference && `Reference: ${rec.reference}`,
+    oneLine(d.message, 500) && `Message: ${oneLine(d.message, 500)}`,
     d.licence && `Registration no: ${t(d.licence, 60)}`,
     d.sector && `Sector: ${t(d.sector, 80)}`,
     Array.isArray(d.payCountries) && d.payCountries.length && `Pays to: ${d.payCountries.slice(0, 8).map((x) => t(x, 40)).join(', ')}`,
@@ -22,17 +28,45 @@ function notes(rec) {
   return (bits.slice(0, 1000 - idLine.length - 1) + '\n' + idLine).replace(/^\n/, '');
 }
 
-// Maps a stored registration record to the CRM intake body. Returns null if company or email is missing.
+const isIndividual = (d) => d.ctype === 'individual';
+
+// The company the CRM gets: the company name, or for an individual without one, the person's own name (the CRM's
+// start form asks for "company name, or your own name").
+const companyOf = (d) => t(d.company, 200) || (isIndividual(d) ? t(d.name, 200) : '');
+
+// What stops a registration from being sent. Checked before anything is changed. Returns null when it can go, else
+// { error, fields }: error is 'email_required' when only the email is wrong, 'phone_invalid' when only the phone is,
+// otherwise 'company_and_email_required'. fields lists every form field to fix.
+function check(d) {
+  d = d || {};
+  const fields = [];
+  if (isIndividual(d) && !t(d.name, 200)) fields.push('name'); // the name stands in for the company
+  if (!EMAIL_RE.test(t(d.email, 200))) fields.push('email');
+  if (!isIndividual(d) && !t(d.company, 200)) fields.push('company');
+  if (!Phone.normalise(d.cc, d.dial, d.phone).ok) fields.push('phone');
+  if (!fields.length) return null;
+  const only = fields.length === 1 ? fields[0] : '';
+  return { error: only === 'email' ? 'email_required' : only === 'phone' ? 'phone_invalid' : 'company_and_email_required', fields };
+}
+
+// "+44 7911 123456" from the stored cc, dial and phone, or '' if there is no usable number. Never doubles the dial code.
+function phoneOf(d) {
+  const p = Phone.normalise(d.cc, d.dial, d.phone);
+  return p.ok ? t(p.display, 50) : '';
+}
+
+// Maps a stored registration record to the CRM intake body. Returns null if the company (for an individual, the
+// name) or a valid email is missing.
 function buildPayload(rec) {
   const d = rec.data || {};
-  const company = t(d.company, 200), email = t(d.email, 200);
-  if (!company || !email) return null;
+  const company = companyOf(d), email = t(d.email, 200);
+  if (!company || !EMAIL_RE.test(email)) return null;
   return {
-    ctype: d.ctype === 'individual' ? 'individual' : 'corporate',
+    ctype: isIndividual(d) ? 'individual' : 'corporate',
     company,
     email,
     name: t(d.name, 200),
-    phone: t(`${d.dial || ''} ${d.phone || ''}`, 50),
+    phone: phoneOf(d),
     country: t(d.regCountry, 100),
     website: t(d.website, 200),
     services: (Array.isArray(d.services) ? d.services : []).slice(0, 8).map((s) => t(s, 80)).filter(Boolean),
@@ -78,4 +112,4 @@ async function forward(rec, { env, headers = {}, fetchImpl = fetch }) {
   return { ok: false, http: 502, upstream: r.status, body: { error: 'intake_failed', upstream: r.status } };
 }
 
-module.exports = { buildPayload, forward, keyOk, DEFAULT_URL };
+module.exports = { buildPayload, check, phoneOf, forward, keyOk, DEFAULT_URL };
