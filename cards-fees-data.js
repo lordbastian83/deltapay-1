@@ -37,7 +37,7 @@
         id: 'virtual', title: 'Spending with a virtual card',
         rows: [
           { label: 'Apple Pay or Google Pay payment', value: '0.12%' },
-          { label: 'Cross-border payment', value: '1.2%' },
+          { label: 'International payment', value: '1.2%' },
           { label: 'Each payment under $30', value: '$0.36' },
         ],
       },
@@ -45,7 +45,7 @@
         id: 'physical', title: 'Spending with a physical card',
         rows: [
           { label: 'Google Pay payment', value: '0.48%' },
-          { label: 'Cross-border payment', value: '1.8%' },
+          { label: 'International payment', value: '1.8%' },
           { label: 'Each payment', value: '$0.36' },
           { label: 'ATM withdrawal', value: '2.4%' },
         ],

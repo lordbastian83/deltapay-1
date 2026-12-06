@@ -6,16 +6,24 @@ const B = require('../scripts/build-cards');
 
 const root = path.resolve(__dirname, '..', '..');
 const read = (f) => fs.readFileSync(path.join(root, f), 'utf8');
-const get = (p, method = 'GET') => S.serve(p, method, root);
+const lf = (s) => s.split(String.fromCharCode(13)).join('');
+const get = (p, method = 'GET', env = {}) => S.serve(p, method, root, { env });
+const P = require('../src/lib/card-programme');
+const ON = { CARD_PROGRAMME_ENABLED__DELTAPAY: 'true' };
 
 const ROUTES = [
   { url: 'cards', file: 'cards.html', h1: /A card that spends from your stablecoins/ },
   { url: 'cards/fees', file: 'cards-fees.html', h1: /What the card costs/ },
-  { url: 'cards/apply', file: 'cards-apply.html', h1: /Apply for your card/ },
+  { url: 'cards/how-it-works', file: 'cards-how-it-works.html', h1: /How the card works/ },
+  { url: 'cards/faq', file: 'cards-faq.html', h1: /The card, answered plainly/ },
+  { url: 'cards/apply', file: 'cards-apply.html', h1: /Order your card/ },
   { url: 'cards/portal', file: 'cards-portal.html', h1: /Your card portal/ },
 ];
+// Cards pages and the files only they use. Brand and copy checks are scoped to these on purpose (not the whole site).
+const CARDS_FILES = [...ROUTES.map((r) => r.file), 'cards.css', 'cards-config.js', 'cards-fees-data.js', 'assets/scheme-mark.svg'];
+const textOf = (html) => html.replace(/<svg[\s\S]*?<\/svg>/g, '').replace(/<[^>]+>/g, ' ');
 
-test('the four cards routes serve 200 with the right page', () => {
+test('the cards routes serve 200 with the right page', () => {
   for (const r of ROUTES) {
     const res = get(r.url);
     assert.equal(res.status, 200, r.url);
@@ -31,55 +39,101 @@ test('cards redirects and unknown paths', () => {
   assert.deepEqual([get('cards/fees/').status, get('cards/fees/').headers.Location], [308, '/cards/fees']);
   assert.deepEqual([get('cards.html').status, get('cards.html').headers.Location], [308, '/cards']);
   assert.deepEqual([get('cards-fees.html').status, get('cards-fees.html').headers.Location], [308, '/cards/fees']);
+  assert.deepEqual([get('cards-how-it-works.html').status, get('cards-how-it-works.html').headers.Location], [308, '/cards/how-it-works']);
+  assert.deepEqual([get('cards-faq.html').status, get('cards-faq.html').headers.Location], [308, '/cards/faq']);
+  assert.deepEqual([get('cards/faq/').status, get('cards/faq/').headers.Location], [308, '/cards/faq']);
+  assert.deepEqual([get('cards/how-it-works.html').status, get('cards/how-it-works.html').headers.Location], [308, '/cards/how-it-works']);
   assert.deepEqual([get('cards/portal.html').status, get('cards/portal.html').headers.Location], [308, '/cards/portal']);
   assert.equal(get('cards/nope').status, 404);
   assert.equal(get('cards/fees/x').status, 404);
-  // the flat files are not reachable under their own names without redirecting, and assets the pages use are served
   for (const a of ['cards.css', 'cards-config.js', 'cards-fees-data.js', 'assets/scheme-mark.svg']) assert.equal(get(a).status, 200, a);
 });
 
-test('the cards pages are noindex like the rest of the site and link to the right places', () => {
+test('the cards pages are noindex like the rest of the site, and the cards sub-navigation links all four public pages', () => {
   const cfg = require(path.join(root, 'cards-config.js'));
-  for (const r of ROUTES) assert.match(read(r.file), /<meta name="robots" content="noindex, nofollow">/, r.file);
-  assert.match(read('cards-apply.html'), new RegExp('data-crm="apply" href="' + cfg.APPLY_URL.replace(/[.*+?^${}()|[\]\/]/g, '\$&') + '"'));
-  assert.match(read('cards-portal.html'), new RegExp('data-crm="portal" href="' + cfg.PORTAL_URL.replace(/[.*+?^${}()|[\]\/]/g, '\$&') + '"'));
+  for (const r of ROUTES) {
+    const t = read(r.file);
+    assert.match(t, /<meta name="robots" content="noindex, nofollow">/, r.file);
+    const nav = /<nav class="cnav" aria-label="Cards">[\s\S]*?<\/nav>/.exec(t);
+    assert.ok(nav, r.file + ' has the cards sub-navigation');
+    for (const h of ['/cards', '/cards/how-it-works', '/cards/fees', '/cards/faq']) assert.ok(nav[0].includes('href="' + h + '"'), r.file + ' sub-nav links ' + h);
+  }
+  // the how-it-works and FAQ pages are not in the site-wide header
+  const header = /<header class="nav">[\s\S]*?<\/header>/.exec(read('cards.html'))[0];
+  assert.ok(!/cards\/(how-it-works|faq)/.test(header));
+  // committed (programme off): the CRM URL waits in data-href; with the flag on it is the button's href
+  assert.ok(read('cards-apply.html').includes('data-crm="apply" data-href="' + cfg.APPLY_URL + '"'));
+  assert.ok(read('cards-portal.html').includes('data-crm="portal" data-href="' + cfg.PORTAL_URL + '"'));
+  assert.ok(get('cards/apply', 'GET', ON).buffer.toString().includes('data-crm="apply" href="' + cfg.APPLY_URL + '"'));
+  assert.ok(get('cards/portal', 'GET', ON).buffer.toString().includes('data-crm="portal" href="' + cfg.PORTAL_URL + '"'));
   assert.match(cfg.APPLY_URL, /^https:\/\/crm\.delta-bridge\.io\//);
   assert.match(cfg.PORTAL_URL, /^https:\/\/crm\.delta-bridge\.io\//);
   assert.equal(cfg.SUPPORT_EMAIL, 'support@delta-bridge.io');
 });
 
-test('vercel.json rewrites the nested cards URLs to files that exist', () => {
+test('header and footer on every cards page are the site ones, unchanged', () => {
+  const home = read('index.html');
+  const footer = (s) => /<footer>[\s\S]*<\/footer>/.exec(s)[0];
+  const ctas = (s) => /<div class="nav-cta">[\s\S]*?<\/div>/.exec(s)[0];
+  for (const r of ROUTES) {
+    const t = read(r.file);
+    assert.equal(lf(footer(t)), lf(footer(home)), r.file + ' footer');
+    assert.equal(lf(ctas(t)), lf(ctas(home)), r.file + ' header actions (Speak to us, Get started -> /register)');
+    assert.match(t, /<a href="\/cards" aria-current="page">Cards<\/a>/, r.file);
+  }
+});
+
+test('vercel.json rewrites the nested cards URLs to files that exist, matching the Azure routes', () => {
   const v = JSON.parse(read('vercel.json'));
   assert.equal(v.cleanUrls, true);
   const map = Object.fromEntries((v.rewrites || []).map((x) => [x.source, x.destination]));
-  assert.deepEqual(map, { '/cards/fees': '/cards-fees.html', '/cards/apply': '/cards-apply.html', '/cards/portal': '/cards-portal.html' });
+  assert.deepEqual(map, {
+    '/cards/fees': '/cards-fees.html', '/cards/how-it-works': '/cards-how-it-works.html', '/cards/faq': '/cards-faq.html',
+    '/cards/apply': '/cards-apply.html', '/cards/portal': '/cards-portal.html',
+  });
   for (const d of Object.values(map)) assert.ok(fs.existsSync(path.join(root, d)), d);
   assert.ok(fs.existsSync(path.join(root, 'cards.html'))); // /cards is served by cleanUrls
+  for (const [src, dest] of Object.entries(map)) assert.equal(S.CARDS[src.slice(1)], dest.slice(1), src);
+  assert.deepEqual(B.PAGES.slice().sort(), ROUTES.map((r) => r.file).sort());
 });
 
 test('generated parts of the cards pages match the config and fee data files', () => {
   for (const f of B.PAGES) assert.equal(B.render(f, read(f)), read(f), f + ' is out of step: run `npm run build-cards` in azure/');
 });
 
-test('fees page lists every row of the data file', () => {
+test('fees page lists every row of the data file in a Fee / Amount table', () => {
   const data = require(path.join(root, 'cards-fees-data.js'));
   const html = read('cards-fees.html');
   for (const g of data.groups) for (const r of g.rows) {
-    assert.ok(html.includes('<dt>' + r.label + '</dt><dd>' + r.value + '</dd>'), r.label);
+    assert.ok(html.includes('<tr><th scope="row">' + r.label + '</th><td>' + r.value + '</td></tr>'), r.label);
   }
+  assert.equal((html.match(/<table class="ftable">/g) || []).length, data.groups.length);
+  assert.equal((html.match(/<thead><tr><th scope="col">Fee<\/th><th scope="col">Amount<\/th><\/tr><\/thead>/g) || []).length, data.groups.length);
+  assert.match(html, /never less than <!--cards:floor-->\$0\.05<!--\/cards:floor-->/);
+  // the minimum load quoted on the pages comes from the data file
+  for (const f of ['cards.html', 'cards-how-it-works.html', 'cards-faq.html', 'cards-apply.html']) assert.match(read(f), /<!--cards:minload-->\$200<!--\/cards:minload-->/, f);
 });
 
-// Copy rules for everything a client can read on the new pages (markup, text, alt text, data files).
+// Copy rules for everything a client can read on the cards pages (markup, text, alt text, data files).
 const BANNED = [
-  /mastercard/i, /maestro/i, /amex/i,
+  /mastercard/i, /maestro/i, /amex/i,
   /crypto/i, /instant/i, /guarantee/i, /regulated/i, /vault/i, /delta\s*pay/i, /deltapay/i, /account manager/i,
+  /cross[\s-]*border/i, /white[\s-]*label/i, /a few minutes/i, /not a bank/i, /licensed/i,
   /wasabi/i, /didit/i, /blockriver/i, /kanzum/i, /finlego/i, /transfermate/i, /openpayd/i, /bloxfi/i, /\bequals\b/i, /\byty\b/i, /sumsub/i,
 ];
 test('copy check: no banned words or partner names on the cards pages or their data', () => {
-  const files = [...ROUTES.map((r) => r.file), 'cards.css', 'cards-config.js', 'cards-fees-data.js', 'assets/scheme-mark.svg'];
-  for (const f of files) {
+  for (const f of CARDS_FILES) {
     const t = read(f);
     for (const re of BANNED) { const m = re.exec(t); assert.equal(m, null, f + ' contains "' + (m && m[0]) + '" near: ' + (m && t.slice(Math.max(0, m.index - 40), m.index + 40))); }
+  }
+});
+
+test('copy check: cards are ordered, not applied for', () => {
+  for (const r of ROUTES) {
+    // "your fees, as they apply to you" on the portal is ordinary English, not an Apply action
+    const t = textOf(read(r.file)).replace(/as they apply to you/g, '');
+    const m = /\bappl(y|ied|ies|ication|ications|ying)\b/i.exec(t);
+    assert.equal(m, null, r.file + ' says "' + (m && m[0]) + '"');
   }
 });
 
@@ -88,33 +142,142 @@ test('copy check: contact address, one scheme logo, no decorative rule before la
     const t = read(r.file);
     assert.ok(!/support@(?!delta-bridge\.io)/.test(t), r.file);
     assert.ok((t.match(/scheme-mark\.svg/g) || []).length <= 1, r.file + ' shows more than one scheme logo');
-    assert.ok(!/(mastercard|visa)/i.test(t.replace(/<svg[\s\S]*?<\/svg>/g, '')) , r.file + ' names a card scheme in text');
+    // the only place a scheme is named is the alt text of the one mark
+    assert.ok(!/(mastercard|visa)/i.test(t.replace(/<svg[\s\S]*?<\/svg>/g, '').replace(/<img class="scheme" src="\/assets\/scheme-mark\.svg" alt="Visa">/g, '')), r.file + ' names a card scheme in text');
   }
-  assert.equal((read('cards.html').match(/scheme-mark\.svg/g) || []).length, 1);
-  assert.match(read('cards.html'), /support@delta-bridge\.io/);
+  assert.equal((read('cards.html').match(/<img class="scheme" src="\/assets\/scheme-mark\.svg" alt="Visa">/g) || []).length, 1);
+  assert.match(read('cards-faq.html'), /support@delta-bridge\.io/);
   const css = read('cards.css');
   assert.ok(!/eyebrow[^{]*::(before|after)/.test(css), 'cards.css must not add a rule before eyebrow labels');
 });
 
 test('card scheme: Visa only, one mark per card, no other scheme anywhere on the cards pages', () => {
-  const files = [...ROUTES.map((r) => r.file), 'cards.css', 'cards-config.js', 'cards-fees-data.js', 'assets/scheme-mark.svg'];
-  for (const f of files) assert.ok(!/mastercard|maestro|amex|american express|unionpay|discover|#EB001B|#F79E1B|#FF5F00/i.test(read(f)), f + ' carries a non-Visa scheme mark or name');
+  for (const f of CARDS_FILES) assert.ok(!/mastercard|maestro|amex|american express|unionpay|discover|#EB001B|#F79E1B|#FF5F00/i.test(read(f)), f + ' carries a non-Visa scheme mark or name');
   const mark = read('assets/scheme-mark.svg');
   assert.match(mark, /aria-label="Visa"/);
   assert.equal((mark.match(/<svg\b/g) || []).length, 1);
   assert.equal((read('cards.html').match(/class="scheme"/g) || []).length, 1, 'one scheme mark on the one card');
 });
 
-test('style rules: one upright gold phrase in each hero headline, no italic, no label rule', () => {
+test('style rules: one upright .hl phrase per heading, none on the blue band, no italic, no label rule', () => {
   const css = read('cards.css');
-  assert.match(css, /\.gold\{color:#E6B84A;font-style:normal\}/);
+  assert.match(css, /\.hl\{color:var\(--blue\);font-style:normal\}/);
+  assert.match(css, /\.dark \.hl\{color:var\(--tint\)\}/);
+  assert.ok(!/\.bluebg \.hl/.test(css), 'no highlight colour on the blue band');
   assert.ok(!/font-style:\s*italic/.test(css), 'no italic in cards.css');
+  assert.ok(!/one gold phrase/i.test(css), 'cards.css top comment no longer describes the gold rule');
   for (const r of ROUTES) {
     const t = read(r.file);
     assert.ok(!/class="[^"]*\brule\b/.test(t), r.file + ' has a rule element');
-    assert.ok(!/<(h1|h2)[^>]*>[^<]*<(em|i)\b/.test(t), r.file + ' italic in a headline');
+    assert.ok(!/<(h1|h2|h3)[^>]*>[^<]*<(em|i)\b/.test(t), r.file + ' italic in a headline');
     const h1 = /<h1[^>]*>([\s\S]*?)<\/h1>/.exec(t)[1];
-    assert.equal((h1.match(/class="gold"/g) || []).length, 1, r.file + ' h1 needs exactly one gold phrase');
-    for (const m of t.matchAll(/<h2[^>]*>([\s\S]*?)<\/h2>/g)) assert.ok((m[1].match(/class="gold"/g) || []).length <= 1, r.file + ' h2 with more than one gold phrase');
+    assert.equal((h1.match(/class="hl"/g) || []).length, 1, r.file + ' h1 needs exactly one highlight phrase');
+    for (const m of t.matchAll(/<h2[^>]*>([\s\S]*?)<\/h2>/g)) assert.ok((m[1].match(/class="hl"/g) || []).length <= 1, r.file + ' h2 with more than one highlight phrase');
+    for (const band of t.matchAll(/<section class="cta bluebg">[\s\S]*?<\/section>/g)) {
+      assert.ok(!/class="hl"/.test(band[0]), r.file + ' highlight on the blue band');
+      assert.ok(!/class="btn (accent|line)[ "]/.test(band[0]), r.file + ' blue band uses .btn.white and .btn.line-w only');
+    }
   }
+  // closing bands are blue, not Ink
+  for (const f of ['cards.html', 'cards-fees.html', 'cards-how-it-works.html', 'cards-faq.html']) {
+    assert.equal((read(f).match(/<section class="cta bluebg">/g) || []).length, 1, f);
+    assert.ok(!/ctadark|cta dark/.test(read(f)), f);
+  }
+});
+
+test('brand: no gold colour and no .gold class on the cards pages or their assets', () => {
+  const GOLD = [/#e6b84a\b/i, /#d4af37\b/i, /#c9a227\b/i, /#ffd700\b/i, /#b8860b\b/i, /:\s*gold\b/i, /rgba?\(\s*230\s*,\s*184\s*,\s*74\b/i,
+    /class="[^"]*\bgold\b/, /\.gold\b/];
+  for (const f of CARDS_FILES) {
+    const t = read(f);
+    for (const re of GOLD) { const m = re.exec(t); assert.equal(m, null, f + ' contains gold "' + (m && m[0]) + '"'); }
+  }
+  // no second typeface on the cards pages
+  for (const f of CARDS_FILES) assert.ok(!/\bInter\b/.test(read(f)), f + ' loads or names Inter');
+  // heroes sit on paper like the rest of the site; Ink is only the footer
+  for (const r of ROUTES) assert.match(read(r.file), /<section class="hero paper chero">/, r.file);
+});
+
+test('brand: scroll reveal never leaves cards-page sections invisible', () => {
+  assert.match(read('cards.css'), /\.rvl\.pre\{opacity:1;transform:none\}/);
+  assert.match(read('styles.css'), /\.rvl\.pre\{opacity:0;/, 'the rest of the site keeps its reveal');
+  for (const r of ROUTES) assert.match(read(r.file), /<link rel="stylesheet" href="\/cards\.css">/, r.file);
+});
+
+// The card CTAs while CARD_PROGRAMME_ENABLED__DELTAPAY is off (the default) and on.
+const ORDER_HREF = /\shref="(\/cards\/apply[^"]*|\/cards\/portal[^"]*|https:\/\/crm\.delta-bridge\.io[^"]*)"/;
+
+test('card programme flag: only true/1/on/yes (any case) turn it on; unset is off', () => {
+  for (const v of ['true', 'TRUE', 'True', '1', 'on', 'ON', 'yes', 'Yes', ' yes ']) assert.equal(P.enabled({ CARD_PROGRAMME_ENABLED__DELTAPAY: v }), true, JSON.stringify(v));
+  for (const v of [undefined, null, '', ' ', 'false', '0', 'off', 'no', 'enabled', '2', 'y']) assert.equal(P.enabled({ CARD_PROGRAMME_ENABLED__DELTAPAY: v }), false, JSON.stringify(v));
+  assert.equal(P.enabled({}), false);
+});
+
+test('programme off (env unset): every Order / portal CTA is Coming soon with no link, and nothing can be submitted', () => {
+  for (const env of [{}, { CARD_PROGRAMME_ENABLED__DELTAPAY: '' }, { CARD_PROGRAMME_ENABLED__DELTAPAY: 'false' }]) {
+    for (const r of ROUTES) {
+      const html = get(r.url, 'GET', env).buffer.toString();
+      assert.ok(html === read(r.file), r.url + ' is served as committed when off');
+      // no live link to ordering or the CRM anywhere in the page, hidden or not
+      const m = ORDER_HREF.exec(html);
+      assert.equal(m, null, r.url + ' links to ' + (m && m[1]) + ' while the programme is off');
+      // nothing posts anywhere
+      assert.ok(!/<form\b|\baction=|fetch\(|XMLHttpRequest|\/api\/contact|vaultmoney\.io/i.test(html), r.url + ' has a form or an endpoint');
+      const spans = html.match(/<span [^>]*\bdata-cta="[^"]*"[^>]*>[^<]*<\/span>/g) || [];
+      assert.ok(spans.length >= 1, r.url + ' has a Coming soon CTA');
+      for (const s of spans) {
+        assert.match(s, /class="[^"]*\bsoon\b/); assert.match(s, /aria-disabled="true"/); assert.match(s, />[^<]*Coming soon<\/span>$/);
+        assert.ok(!/\shref=/.test(s), s);
+      }
+    }
+  }
+  // Coming soon uses the real button classes: .btn.accent on heroes and page blocks, .btn.white on the blue band
+  for (const r of ROUTES) {
+    const html = read(r.file);
+    const band = (/<section class="cta bluebg">[\s\S]*?<\/section>/.exec(html) || [''])[0];
+    for (const s of band.match(/<span class="btn [^"]*soon"[^>]*>/g) || []) assert.match(s, /^<span class="btn white soon"/, r.file);
+    for (const s of html.replace(band, '').match(/<span class="btn [^"]*soon"[^>]*>/g) || []) assert.match(s, /^<span class="btn accent soon"/, r.file);
+    if (band) assert.match(band, /<h2 data-when="off">The card is coming soon\.<\/h2>/, r.file);
+  }
+  const n = (f, re) => (read(f).match(re) || []).length;
+  assert.equal(n('cards.html', /data-cta="Order your card"/g), 3, '/cards hero, order block and closing band');
+  assert.equal(n('cards.html', /data-cta="Already have a card\? Open the card portal"/g), 1, '/cards portal link');
+  for (const f of ['cards-fees.html', 'cards-how-it-works.html', 'cards-faq.html']) assert.equal(n(f, /data-cta="Order your card"/g), 2, f + ' hero and closing band');
+  // the fee and about links stay real links
+  const cards = read('cards.html');
+  assert.ok(cards.includes('<a class="btn line" href="/cards/fees">See the fees</a>'));
+  assert.ok(cards.includes('<a class="btn line-w" href="/cards/fees">See the fees</a>'));
+  assert.ok(read('cards-fees.html').includes('<a class="btn line-w" href="/cards">About the card</a>'));
+  // no invented muted colour: only the hover is held still
+  const css = read('cards.css').replace(/\/\*[\s\S]*?\*\//g, '');
+  for (const m of css.matchAll(/([^{}]*\.btn[^{}]*\.soon[^{}]*)\{([^}]*)\}/g)) {
+    assert.ok(/^\s*\.btn\.(accent\.soon:hover|white\.soon:hover)\s*$/.test(m[1]), 'unexpected Coming soon rule: ' + m[1].trim());
+  }
+  assert.match(css, /\.soon\{cursor:default/);
+});
+
+test('programme on: the original links come back on every cards page, and no Coming soon headline is left', () => {
+  const cfg = require(path.join(root, 'cards-config.js'));
+  const ARROW = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>';
+  const band = ['<a class="btn white" href="/cards/apply">Order your card</a>', '<h2 data-when="on">Order your card.</h2>'];
+  const want = {
+    'cards': ['<a class="btn accent" href="/cards/apply">Order your card</a>', '<a class="tlink" href="/cards/portal">Already have a card? Open the card portal ' + ARROW + '</a>', ...band],
+    'cards/fees': ['<a class="btn accent" href="/cards/apply">Order your card</a>', ...band],
+    'cards/how-it-works': ['<a class="btn accent" href="/cards/apply">Order your card</a>', ...band],
+    'cards/faq': ['<a class="btn accent" href="/cards/apply">Order your card</a>', '<p data-when="on">Use Order your card on any cards page.', ...band],
+    'cards/apply': ['<a class="btn accent" data-crm="apply" href="' + cfg.APPLY_URL + '">Continue to your order</a>', '<a class="tlink" href="/cards/portal">Already have a card? Open the card portal ' + ARROW + '</a>', '<p class="exit" data-when="on">You will leave delta-bridge.io'],
+    'cards/portal': ['<a class="btn accent" data-crm="portal" href="' + cfg.PORTAL_URL + '">Open the card portal</a>', '<p class="exit" data-when="on">You will leave delta-bridge.io'],
+  };
+  assert.deepEqual(Object.keys(want).sort(), ROUTES.map((r) => r.url).sort());
+  for (const v of ['true', '1', 'ON', 'yes']) for (const [url, parts] of Object.entries(want)) {
+    const res = get(url, 'GET', { CARD_PROGRAMME_ENABLED__DELTAPAY: v });
+    assert.equal(res.status, 200);
+    const html = res.buffer.toString();
+    for (const p of parts) assert.ok(html.includes(p), url + ' missing ' + p.slice(0, 70));
+    assert.ok(!/coming soon|\bsoon\b"|data-cta=|data-when="off"| hidden>/i.test(html), url + ' still shows the off state');
+    assert.match(html.replace(/<[^>]+>/g, ''), ROUTES.find((r) => r.url === url).h1);
+  }
+  assert.equal(get('cards', 'HEAD', ON).buffer.length, 0);
+  // other pages are never rewritten
+  assert.ok(get('', 'GET', ON).buffer.equals(fs.readFileSync(path.join(root, 'index.html'))));
 });

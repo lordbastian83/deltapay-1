@@ -15,6 +15,14 @@
       "destination": "/cards-fees.html"
     },
     {
+      "source": "/cards/how-it-works",
+      "destination": "/cards-how-it-works.html"
+    },
+    {
+      "source": "/cards/faq",
+      "destination": "/cards-faq.html"
+    },
+    {
       "source": "/cards/apply",
       "destination": "/cards-apply.html"
     },
