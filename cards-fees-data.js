@@ -47,7 +47,7 @@
           { label: 'Google Pay payment', value: '0.48%' },
           { label: 'Cross-border payment', value: '1.8%' },
           { label: 'Each payment', value: '$0.36' },
-          { label: 'ATM withdrawal', value: '1.8%' },
+          { label: 'ATM withdrawal', value: '2.4%' },
         ],
       },
       {
