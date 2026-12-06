@@ -25,9 +25,10 @@ Until step 1 is done the form still works in the browser but shows "Saved on thi
 shows an error rather than pretending it went through.
 
 ## How it works
-- `api/save.js` creates or updates a registration. The `/register` page calls it only when the visitor presses Send
-  (answers are kept on the device until then). The Vercel version stores the record but does not forward it to the CRM;
-  the Azure version (`azure/`) does, and the page only shows "sent" when the CRM accepted it.
+- `api/save.js` creates or updates a registration. The `/register` page calls it only at Continue (contact details,
+  a partial lead) and Send (everything, same record); answers are kept on the device in between. The Vercel version
+  stores the record but does not forward it to the CRM; the Azure version (`azure/`) forwards the partial lead at
+  Continue and completes the same CRM lead at Send, and the page only shows "sent" when the CRM accepted it.
 - `api/load.js` returns a stored draft by id (no longer used by the website).
 - `api/upload.js` stores documents (PDF, JPG, PNG, up to 4 MB each).
 - `api/admin.js` lists registrations and serves documents to the team.

@@ -48,8 +48,17 @@ Follows the intake contract (key as `x-delta-intake-key` only, `x-delta-client-i
   failure status (`502`, `503`, `429`, `400`), body `{ ok: false, id, reference, status: "submitted", intake: { ok, status, error } }`
   (no secrets), so the page shows the problem. Sending `submit: true` again on that record re-delivers it; only a record
   the CRM accepted answers `409 already_submitted`.
+- `/register`'s Continue (`POST /api/save` with `partial: true`, step 1 contact details only) stores the record as a
+  partial draft, then forwards it at once as a contact-only lead: `{ ctype, name, email, phone, notes, partial: true,
+  website2 }` (plus `company` only if the visitor typed one; none is invented). The notes are the reference and the
+  `WebsiteLeads id: registrations/<id>` line. The outcome is kept as `partialIntake` on the record, and the answer is
+  `200 { ok, id, reference, status: "draft", partial: true, intake: { ok, status, error? } }` even if the CRM failed:
+  the contact is stored, the page moves on to step 2 with a note, and Send delivers it again.
+- The CRM upserts on the WebsiteLeads id (vault-money-crm companion PR): Send forwards the full answers (no `partial`)
+  with the same id line, so it completes the same DP-LD lead. A repeat id answers `200 { ok: true, updated: true }`
+  (or `duplicate: true` on the old insert-only door); both are recorded and count as delivered.
 - `POST /api/intake {"id": "<32-hex>"}` retries or sends a stored registration. Retries carry the same
-  `WebsiteLeads id: registrations/<id>` line, which the CRM dedupes on.
+  `WebsiteLeads id: registrations/<id>` line, so they update the same CRM lead.
 - A request header `X-Vault-Dry-Run` is passed through unchanged. The CRM then answers `200 {ok:true, dryRun:true}` and
   creates no lead; the registration is not marked as delivered.
 - If `DELTAPAY_INTAKE_KEY` is missing or under 32 characters the CRM is not called and the answer is `503 {"error":"intake_not_configured"}`.
