@@ -19,7 +19,7 @@ permissions:
   contents: read
 
 env:
-  FUNCTION_APP_NAME: func-deltabridge-www-uk
+  FUNCTION_APP_NAME: app-deltabridge-www-uk
   RESOURCE_GROUP: deltabridge-www-rg
   NODE_VERSION: '20.x'
 
