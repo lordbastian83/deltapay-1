@@ -112,15 +112,15 @@ test('/register has its own minimal header: wordmark home and WhatsApp, no site 
   assert.match(head, /Rather talk first\?<\/span> <a href="https:\/\/wa\.me\/447851304190" target="_blank" rel="noopener">WhatsApp \+44 7851 304190<\/a>/);
   assert.doesNotMatch(html, /class="nav-links"|class="menu-btn"|class="nav-cta"|<header class="nav"|>Speak to us<\/a>|>Get started</);
   assert.ok(html.includes('<footer><div class="wrap">'), 'the ink footer stays');
-  for (const f of [...PAGES, 'cards.html', 'cards-fees.html', 'cards-apply.html', 'cards-portal.html']) {
+  for (const f of [...PAGES, 'cards.html', 'cards-fees.html', 'cards-how-it-works.html', 'cards-faq.html', 'cards-apply.html', 'cards-portal.html']) {
     const p = read(f);
     assert.match(p, /<nav class="nav-links" id="menu" aria-label="Main">/, f);
     assert.match(p, /<a href="\/cards"[^>]*>Cards<\/a>/, f);
     assert.match(p, /class="menu-btn"/, f);
   }
-  // the cards generator only renders the four cards pages, so it never puts the nav back into register.html
+  // the cards generator only renders the six cards pages, so it never puts the nav back into register.html
   const B = require('../scripts/build-cards');
-  assert.deepEqual(B.PAGES, ['cards.html', 'cards-fees.html', 'cards-apply.html', 'cards-portal.html']);
+  assert.deepEqual(B.PAGES, ['cards.html', 'cards-fees.html', 'cards-how-it-works.html', 'cards-faq.html', 'cards-apply.html', 'cards-portal.html']);
   assert.equal(B.render('register.html', html), html);
 });
 

@@ -1,6 +1,6 @@
 // Fills the generated parts of the cards pages from the two data files in the repo root:
 //   cards-config.js     -> the CRM buttons on /cards/apply and /cards/portal (elements with data-crm="apply|portal")
-//   cards-fees-data.js  -> the fee tables, the figures on /cards, the blocked list and the date
+//   cards-fees-data.js  -> the fee tables, the figures on /cards, the blocked list, the minimum load and the date
 // Run `npm run build-cards` after editing either file. The test suite runs render() and fails if a committed page differs.
 const fs = require('fs');
 const path = require('path');
@@ -10,7 +10,7 @@ const CONFIG = require(path.join(root, 'cards-config.js'));
 const FEES = require(path.join(root, 'cards-fees-data.js'));
 
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-const PAGES = ['cards.html', 'cards-fees.html', 'cards-apply.html', 'cards-portal.html'];
+const PAGES = ['cards.html', 'cards-fees.html', 'cards-how-it-works.html', 'cards-faq.html', 'cards-apply.html', 'cards-portal.html'];
 
 function rowValue(groupId, label) {
   const g = FEES.groups.find((x) => x.id === groupId);
@@ -22,21 +22,27 @@ function rowValue(groupId, label) {
 const blocks = {
   figures: () => FEES.headline.map((h) => `<div><b>${esc(rowValue(h.from, h.row))}</b><span class="l">${esc(h.label)}</span><span class="n">${esc(h.note)}</span></div>`).join('\n'),
   blocked: () => FEES.blocked.map((b) => `<li>${esc(b)}</li>`).join('\n'),
+  // One group per table: title (and note) on the left, a Fee / Amount table on the right (the Vault Cards fees layout).
   fees: () => FEES.groups.map((g) =>
-    `<div class="fgroup"><div><h2>${esc(g.title)}</h2>${g.note ? `<p class="gnote">${esc(g.note)}</p>` : ''}</div><dl>\n` +
-    g.rows.map((r) => `<div class="r"><dt>${esc(r.label)}</dt><dd>${esc(r.value)}</dd></div>`).join('\n') + '\n</dl></div>').join('\n'),
+    `<div class="fgroup"><div><h3>${esc(g.title)}</h3>${g.note ? `<p class="gnote">${esc(g.note)}</p>` : ''}</div>\n` +
+    `<table class="ftable"><thead><tr><th scope="col">Fee</th><th scope="col">Amount</th></tr></thead><tbody>\n` +
+    g.rows.map((r) => `<tr><th scope="row">${esc(r.label)}</th><td>${esc(r.value)}</td></tr>`).join('\n') + '\n</tbody></table></div>').join('\n'),
   updated: () => esc(FEES.updated),
   floor: () => esc(FEES.percentFloor),
+  minload: () => esc(rowValue('load', 'Minimum load')),
 };
 
 function render(name, html) {
   let out = html;
   for (const [k, fn] of Object.entries(blocks)) {
     const re = new RegExp("(<!--cards:" + k + "-->)[^]*?(<!--/cards:" + k + "-->)", "g");
-    out = out.replace(re, (m, a, b) => (k === 'updated' || k === 'floor') ? a + fn() + b : a + '\n' + fn() + '\n' + b);
+    out = out.replace(re, (m, a, b) => (k === 'updated' || k === 'floor' || k === 'minload') ? a + fn() + b : a + '\n' + fn() + '\n' + b);
   }
   const urls = { apply: CONFIG.APPLY_URL, portal: CONFIG.PORTAL_URL };
-  out = out.replace(/(<a [^>]*data-crm="(apply|portal)"[^>]*href=")[^"]*(")/g, (m, a, which, z) => a + esc(urls[which]) + z);
+  out = out.replace(/(<a [^>]*data-crm="(apply|portal)"[^>]*\shref=")[^"]*(")/g, (m, a, which, z) => a + esc(urls[which]) + z);
+  // While the card programme is off the CRM buttons are "Coming soon" spans that keep their link in data-href
+  // (azure/src/lib/card-programme.js turns them back into links at request time when the flag is on).
+  out = out.replace(/(<span [^>]*data-crm="(apply|portal)"[^>]*data-href=")[^"]*(")/g, (m, a, which, z) => a + esc(urls[which]) + z);
   return out;
 }
 

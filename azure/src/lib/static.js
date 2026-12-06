@@ -3,13 +3,17 @@
 // /platform.html and /platform/ redirect (308) to /platform. /api/* is reserved for the functions.
 const fs = require('fs');
 const path = require('path');
+const programme = require('./card-programme');
 
 const PAGES = new Set(['index', 'platform', 'team', 'contact', 'register', 'terms', 'privacy', 'registrations']);
 // The Functions host reserves /admin, so the team page (admin.html) is served at /registrations; /admin and /admin.html redirect there.
 const FILE_FOR = { registrations: 'admin.html' };
 // The cards pages live under /cards. They are flat files in the repo root (cards.html, cards-fees.html ...) so prepare-static copies
 // them with the rest, and the nested clean URLs map onto them here (and in vercel.json rewrites for the Vercel fallback).
-const CARDS = { 'cards': 'cards.html', 'cards/fees': 'cards-fees.html', 'cards/apply': 'cards-apply.html', 'cards/portal': 'cards-portal.html' };
+const CARDS = {
+  'cards': 'cards.html', 'cards/fees': 'cards-fees.html', 'cards/how-it-works': 'cards-how-it-works.html', 'cards/faq': 'cards-faq.html',
+  'cards/apply': 'cards-apply.html', 'cards/portal': 'cards-portal.html',
+};
 const CARDS_FILE = Object.fromEntries(Object.entries(CARDS).map(([url, file]) => [file, '/' + url]));
 const TYPES = {
   '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
@@ -66,9 +70,13 @@ function serve(rawPath, method, root = staticRoot(), opts = {}) {
   if (!full.startsWith(root + path.sep) || !fs.existsSync(full) || !fs.statSync(full).isFile()) return text(404, 'Not found');
   const ext = path.extname(full).toLowerCase();
   const html = ext === '.html';
+  let body = method === 'HEAD' ? Buffer.alloc(0) : fs.readFileSync(full);
+  // Cards pages are committed with the card CTAs as "Coming soon". When CARD_PROGRAMME_ENABLED__DELTAPAY is on,
+  // the real links are restored here, per request, so an app-setting change needs no rebuild (see card-programme.js).
+  if (body.length && CARDS_FILE[file] && programme.enabled(opts.env || process.env)) body = Buffer.from(programme.render(body.toString('utf8'), true));
   return {
     status: 200,
-    buffer: method === 'HEAD' ? Buffer.alloc(0) : fs.readFileSync(full),
+    buffer: body,
     headers: { 'Content-Type': TYPES[ext] || 'application/octet-stream', 'Cache-Control': html ? 'public, max-age=0, must-revalidate' : 'public, max-age=3600' },
   };
 }
