@@ -71,15 +71,19 @@ test('the cards pages are noindex like the rest of the site, and the cards sub-n
   assert.equal(cfg.SUPPORT_EMAIL, 'support@delta-bridge.io');
 });
 
-test('header and footer on every cards page are the site ones, unchanged', () => {
+test('header and footer on every cards page are the site ones, with the payments tagline omitted', () => {
   const home = read('index.html');
   const footer = (s) => /<footer>[\s\S]*<\/footer>/.exec(s)[0];
   const ctas = (s) => /<div class="nav-cta">[\s\S]*?<\/div>/.exec(s)[0];
+  const TAGLINE = '<p>Stablecoins and local currency.<br>Both ways, with a person on the line.</p>';
+  assert.ok(footer(home).includes(TAGLINE), 'the rest of the site keeps the tagline');
   for (const r of ROUTES) {
-    const t = read(r.file);
-    assert.equal(lf(footer(t)), lf(footer(home)), r.file + ' footer');
-    assert.equal(lf(ctas(t)), lf(ctas(home)), r.file + ' header actions (Speak to us, Get started -> /register)');
-    assert.match(t, /<a href="\/cards" aria-current="page">Cards<\/a>/, r.file);
+    const page = read(r.file);
+    assert.equal(lf(footer(page)), lf(footer(home).replace(TAGLINE, '')), r.file + ' footer (payments tagline omitted)');
+    assert.ok(!footer(page).includes('Both ways, with a person on the line'), r.file);
+    assert.ok(footer(page).includes('Delta Bridge arranges payments between stablecoins and bank accounts'), r.file + ' legal line stays');
+    assert.equal(lf(ctas(page)), lf(ctas(home)), r.file + ' header actions (Speak to us, Get started -> /register)');
+    assert.match(page, /<a href="\/cards" aria-current="page">Cards<\/a>/, r.file);
   }
 });
 
@@ -224,11 +228,19 @@ test('programme off (env unset): every Order / portal CTA is Coming soon with no
       // nothing posts anywhere
       assert.ok(!/<form\b|\baction=|fetch\(|XMLHttpRequest|\/api\/contact|vaultmoney\.io/i.test(html), r.url + ' has a form or an endpoint');
       const spans = html.match(/<span [^>]*\bdata-cta="[^"]*"[^>]*>[^<]*<\/span>/g) || [];
-      assert.ok(spans.length >= 1, r.url + ' has a Coming soon CTA');
-      for (const s of spans) {
+      const soon = spans.filter((s) => !/\bdata-when="on"/.test(s));
+      const door = spans.filter((s) => /\bdata-when="on"/.test(s));
+      assert.ok(soon.length >= 1, r.url + ' has a Coming soon CTA');
+      for (const s of soon) {
         assert.match(s, /class="[^"]*\bsoon\b/); assert.match(s, /aria-disabled="true"/); assert.match(s, />[^<]*Coming soon<\/span>$/);
         assert.ok(!/\shref=/.test(s), s);
       }
+      for (const s of door) {
+        assert.match(s, /\bhidden\b/);
+        assert.match(s, /data-href="\/cards\/portal"/);
+        assert.doesNotMatch(s, /Coming soon|\shref=/);
+      }
+      assert.doesNotMatch(html, /Card portal · Coming soon/);
     }
   }
   // Coming soon uses the real button classes: .btn.accent on heroes and page blocks, .btn.white on the blue band
@@ -241,7 +253,8 @@ test('programme off (env unset): every Order / portal CTA is Coming soon with no
   }
   const n = (f, re) => (read(f).match(re) || []).length;
   assert.equal(n('cards.html', /data-cta="Order your card"/g), 3, '/cards hero, order block and closing band');
-  assert.equal(n('cards.html', /data-cta="Already have a card\? Open the card portal"/g), 1, '/cards portal link');
+  assert.equal(n('cards.html', /data-cta="Already have a card\? Open the card portal"/g), 1, '/cards portal side door');
+  assert.equal(n('cards-apply.html', /data-cta="Already have a card\? Open the card portal"/g), 1, '/cards/apply portal side door');
   for (const f of ['cards-fees.html', 'cards-how-it-works.html', 'cards-faq.html']) assert.equal(n(f, /data-cta="Order your card"/g), 2, f + ' hero and closing band');
   // the fee and about links stay real links
   const cards = read('cards.html');
