@@ -13,7 +13,7 @@ const ON = { CARD_PROGRAMME_ENABLED__DELTAPAY: 'true' };
 
 const ROUTES = [
   { url: 'cards', file: 'cards.html', h1: /A card that spends from your stablecoins/ },
-  { url: 'cards/fees', file: 'cards-fees.html', h1: /What the card costs/ },
+  { url: 'cards/fees', file: 'cards-fees.html', h1: /How the card is priced/ },
   { url: 'cards/how-it-works', file: 'cards-how-it-works.html', h1: /How the card works/ },
   { url: 'cards/faq', file: 'cards-faq.html', h1: /The card, answered plainly/ },
   { url: 'cards/apply', file: 'cards-apply.html', h1: /Order your card/ },
@@ -26,7 +26,7 @@ const VISA_MARKS = {
   'assets/visa-brand-mark-blue.svg': 'eff70aaab94e01d4b1ae2271d2056078686667eb834e3efcdd7b10cc20350523',
 };
 const VISA_IMG = '<img class="scheme" src="/assets/visa-brand-mark-white.svg" alt="Visa">';
-const CARDS_FILES = [...ROUTES.map((r) => r.file), 'cards.css', 'cards-config.js', 'cards-fees-data.js', ...Object.keys(VISA_MARKS)];
+const CARDS_FILES = [...ROUTES.map((r) => r.file), 'cards.css', 'cards-config.js', ...Object.keys(VISA_MARKS)];
 const textOf = (html) => html.replace(/<svg[\s\S]*?<\/svg>/g, '').replace(/<[^>]+>/g, ' ');
 
 test('the cards routes serve 200 with the right page', () => {
@@ -52,8 +52,9 @@ test('cards redirects and unknown paths', () => {
   assert.deepEqual([get('cards/portal.html').status, get('cards/portal.html').headers.Location], [308, '/cards/portal']);
   assert.equal(get('cards/nope').status, 404);
   assert.equal(get('cards/fees/x').status, 404);
-  for (const a of ['cards.css', 'cards-config.js', 'cards-fees-data.js', ...Object.keys(VISA_MARKS)]) assert.equal(get(a).status, 200, a);
+  for (const a of ['cards.css', 'cards-config.js', ...Object.keys(VISA_MARKS)]) assert.equal(get(a).status, 200, a);
   assert.equal(get('assets/scheme-mark.svg').status, 404, 'the typeset stand-in is retired');
+  assert.equal(get('cards-fees-data.js').status, 404, 'the fee figures file is retired: no prices on the site');
 });
 
 test('the cards pages are noindex like the rest of the site, and the cards sub-navigation links all four public pages', () => {
@@ -131,72 +132,59 @@ test('generated parts of the cards pages match the config and fee data files', (
   for (const f of B.PAGES) assert.equal(B.render(f, read(f)), read(f), f + ' is out of step: run `npm run build-cards` in azure/');
 });
 
-test('fees page lists every row of the data file in a Fee / Amount table', () => {
-  const data = require(path.join(root, 'cards-fees-data.js'));
-  const html = read('cards-fees.html');
-  for (const g of data.groups) for (const r of g.rows) {
-    assert.ok(html.includes('<tr><th scope="row">' + r.label + '</th><td>' + r.value + '</td></tr>'), r.label);
+// No prices on the marketing site (Seb, 7 Dec 2026): the fee schedule lives in the CRM and the card portal.
+test('no prices: no money figures, percentages or fee tables on any cards page, in their meta or in their data', () => {
+  assert.ok(!fs.existsSync(path.join(root, 'cards-fees-data.js')), 'the fee figures file is retired');
+  for (const f of CARDS_FILES.filter((x) => /\.(html|js)$/.test(x))) {
+    const t = read(f).replace(/<svg[\s\S]*?<\/svg>/g, '');
+    for (const re of [/[$£€]\s?\d/, /\d+(\.\d+)?\s?%/, /\bfrom \$/i, /\bUSD\s?\d/, /<table\b/, /cards:(figures|fees|floor|updated|minload|blocked)/, /minimum load is/i]) {
+      const m = re.exec(t);
+      assert.equal(m, null, f + ' has "' + (m && m[0]) + '" near: ' + (m && t.slice(Math.max(0, m.index - 40), m.index + 40)));
+    }
   }
-  assert.equal((html.match(/<table class="ftable">/g) || []).length, data.groups.length);
-  assert.equal((html.match(/<thead><tr><th scope="col">Fee<\/th><th scope="col">Amount<\/th><\/tr><\/thead>/g) || []).length, data.groups.length);
-  assert.match(html, /never less than <!--cards:floor-->\$0\.05<!--\/cards:floor-->/);
-  // the minimum load quoted on the pages comes from the data file
-  for (const f of ['cards.html', 'cards-how-it-works.html', 'cards-faq.html', 'cards-apply.html']) assert.match(read(f), /<!--cards:minload-->\$200<!--\/cards:minload-->/, f);
+});
+
+test('/cards/fees stays (the CRM and the portal link to it) and explains how the card is priced, without figures', () => {
+  const html = read('cards-fees.html');
+  assert.match(html, /<title>Card pricing — Delta Bridge<\/title>/);
+  assert.deepEqual([...html.matchAll(/<div class="fgroup"><h3>([^<]+)<\/h3><p>/g)].map((m) => m[1]), ['Getting a card', 'Adding funds', 'Spending', 'Other']);
+  assert.ok(html.includes('There is no monthly or yearly card fee.'));
+  assert.ok(html.includes('<a href="https://calendly.com/delta-bridge/15-min-discovery-call" target="_blank" rel="noopener">Book a call</a> or write to'));
+  // where the card cannot be used stays, as a plain list
+  const blocked = /<ul class="blocked">([\s\S]*?)<\/ul>/.exec(html)[1];
+  assert.deepEqual([...blocked.matchAll(/<li>([^<]+)<\/li>/g)].map((m) => m[1]),
+    ['Food ordering and takeaway apps', 'Money transfer and digital-currency sites', 'Gift cards', 'Petrol stations', 'Dating and adult sites', 'Gambling']);
+  // the cards sub-navigation calls it Pricing everywhere
+  for (const r of ROUTES) assert.match(read(r.file), /<a href="\/cards\/fees"( aria-current="page")?>Pricing<\/a>/, r.file);
 });
 
 // Delta Bridge offers virtual cards only (Seb, 6 Dec 2026): no physical card, plastic, ATM cash or card delivery anywhere.
 test('virtual only: no physical, plastic, ATM or card-delivery copy on the cards pages or their data', () => {
   for (const f of CARDS_FILES) {
-    // "Food delivery" is a blocked merchant category, not a card being delivered
-    const t = read(f).replace(/Food delivery/g, '');
-    for (const re of [/physical/i, /plastic/i, /\bATMs?\b/i, /cash from/i, /deliver(y|ed|s)?\b/i, /in the UK/i, /order a (physical|new) one/i]) {
+    const t = read(f);
+    for (const re of [/physical/i, /plastic/i, /\bATMs?\b/i, /\bPIN\b/, /cash from/i, /deliver(y|ed|s)?\b/i, /in the UK/i, /order a (physical|new) one/i]) {
       const m = re.exec(t);
       assert.equal(m, null, f + ' says "' + (m && m[0]) + '" near: ' + (m && t.slice(Math.max(0, m.index - 40), m.index + 40)));
     }
   }
   for (const r of ROUTES) assert.doesNotMatch(read(r.file), /Virtual and physical|virtual or physical/i, r.file);
-  // the blocked merchant category is still listed
-  assert.ok(read('cards-fees.html').includes('<li>Food delivery</li>'));
 });
 
-test('virtual only: the $100 physical card row, the physical spending block and the ATM row are gone; virtual fees stay', () => {
-  const data = require(path.join(root, 'cards-fees-data.js'));
-  const fees = read('cards-fees.html');
-  assert.deepEqual(data.groups.map((g) => g.id), ['get', 'load', 'virtual', 'other']);
-  assert.ok(!fees.includes('Spending with a physical card'));
-  assert.ok(!/\$100\b/.test(fees) && !/\$100\b/.test(read('cards.html')), 'no $100 card fee');
-  assert.ok(!/ATM withdrawal|2\.4%|0\.48%|1\.8%/.test(fees), 'physical-card spending rows removed');
-  const row = (l, v) => '<tr><th scope="row">' + l + '</th><td>' + v + '</td></tr>';
-  for (const [l, v] of [
-    ['Virtual card', '$3'], ['Monthly card fee', 'None'], ['Minimum load', '$200'],
-    ['Each load from $200 to $9,999', '2.5%'], ['Each load from $10,000 to $49,999', '2%'], ['Each load of $50,000 and above', '1.5%'],
-    ['Network fee, each USDT deposit on TRON (TRC20)', '$3.10'], ['Network fee, each stablecoin deposit on Ethereum (ERC20)', '$1'],
-    ['Apple Pay or Google Pay payment', '0.12%'], ['International payment', '1.2%'], ['Each payment under $30', '$0.36'],
-    ['Payment in a currency other than US dollars', '0.2%'], ['Declined payment', '$0.60'], ['Reversed payment', '$1.20'], ['Disputed payment', '$54'],
-  ]) assert.ok(fees.includes(row(l, v)), l + ' ' + v);
-  assert.ok(fees.includes('<h3>Spending with a virtual card</h3>'));
-  // the fee groups run Getting a card, Adding funds, Spending with a virtual card, Other: nothing skipped
-  assert.deepEqual([...fees.matchAll(/<div class="fgroup"><div><h3>([^<]+)<\/h3>/g)].map((m) => m[1]),
-    ['Getting a card', 'Adding funds', 'Spending with a virtual card', 'Other']);
-});
-
-test('virtual only: /cards shows two headline figures, virtual card and adding funds, with no empty cell', () => {
-  const data = require(path.join(root, 'cards-fees-data.js'));
-  assert.deepEqual(data.headline.map((h) => h.label), ['Virtual card', 'Adding funds']);
-  const block = /<!--cards:figures-->([\s\S]*?)<!--\/cards:figures-->/.exec(read('cards.html'))[1];
-  const cells = block.match(/<div><b>[^<]+<\/b><span class="l">[^<]+<\/span><span class="n">[^<]+<\/span><\/div>/g) || [];
-  assert.equal(cells.length, 2);
-  assert.equal((block.match(/<div\b/g) || []).length, 2, 'no empty figure cell');
-  assert.ok(cells[0].includes('<b>$3</b><span class="l">Virtual card</span>'));
-  assert.ok(cells[1].includes('<b>2.5%</b><span class="l">Adding funds</span>'));
-  // the panel is laid out for the pair: it runs the height of the copy and closes under the last figure
+test('virtual only: the /cards hero shows the virtual card on a phone screen (card portal), with no chip', () => {
+  const cards = read('cards.html');
+  const stage = /<div class="cardstage">[\s\S]*?<p class="sample">Sample card and activity<\/p><\/div>/.exec(cards);
+  assert.ok(stage, 'the hero has the phone stage');
+  assert.match(stage[0], /^<div class="cardstage"><div class="handset"><div class="screen">/);
+  assert.ok(stage[0].includes(VISA_IMG), 'the card on the screen carries the one official Visa mark');
+  assert.match(stage[0], /<span class="kind">Virtual<\/span>/);
+  assert.match(stage[0], /<div class="sbar"><span>Card portal<\/span>/);
+  assert.doesNotMatch(cards + read('cards.css'), /class="chip"|\.chip\b/, 'no card chip: the card is virtual');
+  // the sample balance is the sum of the sample activity
+  assert.match(stage[0], /<b>1,501\.40<\/b>/);
+  assert.ok(stage[0].includes('−412.60') && stage[0].includes('−86.00') && stage[0].includes('+2,000.00'));
   const css = read('cards.css').replace(/\/\*[\s\S]*?\*\//g, '');
-  assert.match(css, /\.cintro \.vsplit\{align-items:stretch\}/);
-  assert.match(css, /\.cfig\{display:flex;flex-direction:column;justify-content:center\}/);
-  assert.match(css, /\.cfig \.grid>div:last-child\{border-bottom:1px solid var\(--mist\)\}/);
-  // the card mock still carries the one official Visa mark, and says Virtual
-  assert.ok(read('cards.html').includes(VISA_IMG));
-  assert.match(read('cards.html'), /<span class="kind">Virtual<\/span>/);
+  assert.ok(!/\.(figpanel|cfig|ftable)\b/.test(css), 'the retired figure panel and fee table styles are gone');
+  assert.match(css, /\.handset\{/);
 });
 
 test('virtual only: meta descriptions and closing bands describe virtual cards', () => {
@@ -361,7 +349,8 @@ test('card programme flag: only true/1/on/yes (any case) turn it on; unset is of
   assert.equal(P.enabled({}), false);
 });
 
-test('programme off (env unset): every Order / portal CTA is Coming soon with no link, and nothing can be submitted', () => {
+const CAL = 'https://calendly.com/delta-bridge/15-min-discovery-call';
+test('programme off (env unset): every Order / portal CTA is a working Book a call link, never Coming soon, and nothing can be submitted', () => {
   for (const env of [{}, { CARD_PROGRAMME_ENABLED__DELTAPAY: '' }, { CARD_PROGRAMME_ENABLED__DELTAPAY: 'false' }]) {
     for (const r of ROUTES) {
       const html = get(r.url, 'GET', env).buffer.toString();
@@ -371,49 +360,44 @@ test('programme off (env unset): every Order / portal CTA is Coming soon with no
       assert.equal(m, null, r.url + ' links to ' + (m && m[1]) + ' while the programme is off');
       // nothing posts anywhere
       assert.ok(!/<form\b|\baction=|fetch\(|XMLHttpRequest|\/api\/contact|vaultmoney\.io/i.test(html), r.url + ' has a form or an endpoint');
-      const spans = html.match(/<span [^>]*\bdata-cta="[^"]*"[^>]*>[^<]*<\/span>/g) || [];
-      const soon = spans.filter((s) => !/\bdata-when="on"/.test(s));
-      const door = spans.filter((s) => /\bdata-when="on"/.test(s));
-      assert.ok(soon.length >= 1, r.url + ' has a Coming soon CTA');
-      for (const s of soon) {
-        assert.match(s, /class="[^"]*\bsoon\b/); assert.match(s, /aria-disabled="true"/); assert.match(s, />[^<]*Coming soon<\/span>$/);
-        assert.ok(!/\shref=/.test(s), s);
+      assert.doesNotMatch(html, /coming soon|\bsoon\b|aria-disabled/i, r.url + ' reads as unfinished');
+      const ctas = html.match(/<a [^>]*\bdata-cta="[^"]*"[^>]*>[^<]*<\/a>/g) || [];
+      assert.ok(ctas.length >= 1, r.url + ' has a Book a call CTA in place of ordering');
+      for (const a of ctas) {
+        assert.match(a, new RegExp('^<a class="btn (accent|white)" href="' + CAL + '" target="_blank" rel="noopener" '), a);
+        assert.match(a, />Book a call<\/a>$/, a);
       }
+      const door = html.match(/<span [^>]*\bdata-cta="[^"]*"[^>]*>[^<]*<\/span>/g) || [];
       for (const s of door) {
         assert.match(s, /\bhidden\b/);
+        assert.match(s, /data-when="on"/);
         assert.match(s, /data-href="\/cards\/portal"/);
-        assert.doesNotMatch(s, /Coming soon|\shref=/);
+        assert.match(s, /><\/span>$/, 'the hidden side door is empty');
       }
-      assert.doesNotMatch(html, /Card portal · Coming soon/);
     }
   }
-  // Coming soon uses the real button classes: .btn.accent on heroes and page blocks, .btn.white on the blue band
+  // Book a call uses the real button classes: .btn.accent on heroes and page blocks, .btn.white on the blue band
   for (const r of ROUTES) {
     const html = read(r.file);
     const band = (/<section class="cta bluebg">[\s\S]*?<\/section>/.exec(html) || [''])[0];
-    for (const s of band.match(/<span class="btn [^"]*soon"[^>]*>/g) || []) assert.match(s, /^<span class="btn white soon"/, r.file);
-    for (const s of html.replace(band, '').match(/<span class="btn [^"]*soon"[^>]*>/g) || []) assert.match(s, /^<span class="btn accent soon"/, r.file);
-    if (band) assert.match(band, /<h2 data-when="off">The card is coming soon\.<\/h2>/, r.file);
+    for (const s of band.match(/<a class="btn [^"]*"[^>]*data-cta=/g) || []) assert.match(s, /^<a class="btn white"/, r.file);
+    for (const s of html.replace(band, '').match(/<a class="btn [^"]*"[^>]*data-cta=/g) || []) assert.match(s, /^<a class="btn accent"/, r.file);
+    if (band) assert.match(band, /<h2 data-when="off">Talk to us about cards\.<\/h2>/, r.file);
   }
   const n = (f, re) => (read(f).match(re) || []).length;
   assert.equal(n('cards.html', /data-cta="Order your card"/g), 3, '/cards hero, order block and closing band');
   assert.equal(n('cards.html', /data-cta="Already have a card\? Open the card portal"/g), 1, '/cards portal side door');
   assert.equal(n('cards-apply.html', /data-cta="Already have a card\? Open the card portal"/g), 1, '/cards/apply portal side door');
   for (const f of ['cards-fees.html', 'cards-how-it-works.html', 'cards-faq.html']) assert.equal(n(f, /data-cta="Order your card"/g), 2, f + ' hero and closing band');
-  // the fee and about links stay real links
+  // the pricing and about links stay real links
   const cards = read('cards.html');
-  assert.ok(cards.includes('<a class="btn line" href="/cards/fees">See the fees</a>'));
-  assert.ok(cards.includes('<a class="btn line-w" href="/cards/fees">See the fees</a>'));
+  assert.ok(cards.includes('<a class="btn line" href="/cards/fees">See pricing</a>'));
+  assert.ok(cards.includes('<a class="btn line-w" href="/cards/fees">See pricing</a>'));
   assert.ok(read('cards-fees.html').includes('<a class="btn line-w" href="/cards">About the card</a>'));
-  // no invented muted colour: only the hover is held still
-  const css = read('cards.css').replace(/\/\*[\s\S]*?\*\//g, '');
-  for (const m of css.matchAll(/([^{}]*\.btn[^{}]*\.soon[^{}]*)\{([^}]*)\}/g)) {
-    assert.ok(/^\s*\.btn\.(accent\.soon:hover|white\.soon:hover)\s*$/.test(m[1]), 'unexpected Coming soon rule: ' + m[1].trim());
-  }
-  assert.match(css, /\.soon\{cursor:default/);
+  assert.doesNotMatch(read('cards.css'), /\.soon\b/, 'the Coming soon styles are retired');
 });
 
-test('programme on: the original links come back on every cards page, and no Coming soon headline is left', () => {
+test('programme on: the original links come back on every cards page, and no off-state headline is left', () => {
   const cfg = require(path.join(root, 'cards-config.js'));
   const ARROW = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>';
   const band = ['<a class="btn white" href="/cards/apply">Order your card</a>', '<h2 data-when="on">Order your card.</h2>'];

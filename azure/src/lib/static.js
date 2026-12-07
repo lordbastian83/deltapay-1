@@ -72,7 +72,7 @@ function serve(rawPath, method, root = staticRoot(), opts = {}) {
   const ext = path.extname(full).toLowerCase();
   const html = ext === '.html';
   let body = method === 'HEAD' ? Buffer.alloc(0) : fs.readFileSync(full);
-  // Cards pages are committed with the card CTAs as "Coming soon". When CARD_PROGRAMME_ENABLED__DELTAPAY is on,
+  // Cards pages are committed with the card CTAs as "Book a call". When CARD_PROGRAMME_ENABLED__DELTAPAY is on,
   // the real links are restored here, per request, so an app-setting change needs no rebuild (see card-programme.js).
   if (body.length && CARDS_FILE[file] && programme.enabled(opts.env || process.env)) body = Buffer.from(programme.render(body.toString('utf8'), true));
   return {

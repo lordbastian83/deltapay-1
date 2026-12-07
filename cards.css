@@ -18,13 +18,6 @@
 .dark .hl{color:var(--tint)}
 .dark :focus-visible{outline-color:#4F63FF}
 
-/* Coming soon: the card CTAs while the card programme is off (azure/src/lib/card-programme.js turns them back into links).
-   Same button classes as the live links (.btn.accent on heroes, .btn.white on .bluebg bands); only the hover is held still. */
-.soon{cursor:default;user-select:none}
-.btn.accent.soon:hover{background:var(--blue)}
-.btn.white.soon:hover{background:#fff}
-.tlink.soon{color:var(--graphite);font-weight:400}
-
 /* cards sub-navigation, under the site header (the header itself is the site's own and is not changed) */
 .cnav{border-bottom:1px solid var(--mist);background:#fff}
 .cnav .wrap{display:flex;gap:28px;overflow-x:auto;scrollbar-width:none}
@@ -37,25 +30,32 @@
 .chero .wrap.single{display:block}
 .chero .wrap.single .hero-copy{max-width:760px}
 
-/* hero visual: one card on a plain ledger */
-.cardstage{position:relative;width:100%;max-width:520px;justify-self:end}
-.cardart{position:relative;z-index:1;aspect-ratio:1.586;width:100%;max-width:420px;background:var(--ink);border:1px solid var(--slate);color:#fff;border-radius:16px;padding:28px;display:flex;flex-direction:column;justify-content:space-between;box-shadow:var(--shadow)}
-.cardart .row{display:flex;justify-content:space-between;align-items:flex-start}
-.cardart .logo{--fs:20px;color:#fff}
-.cardart .kind{font-family:var(--mono);font-size:12px;letter-spacing:.04em;color:var(--fog)}
-.cardart .chip{width:40px;height:32px;border-radius:6px;background:linear-gradient(135deg,var(--mist),var(--fog))}
-.cardart .pan{font-family:var(--mono);font-size:18px;letter-spacing:.14em;font-variant-numeric:tabular-nums}
+/* hero visual: the card portal on a phone. Delta Bridge cards are virtual only, so the card is shown on a screen,
+   with no chip. The phone and the card are Ink; the screen is white like the site's panels. */
+.cardstage{justify-self:end;display:flex;flex-direction:column;align-items:center;gap:12px;width:100%;max-width:340px}
+.handset{width:100%;background:var(--ink);border-radius:48px;padding:12px;box-shadow:0 32px 64px -32px rgba(11,12,14,.45)}
+.screen{position:relative;background:#fff;border-radius:36px;padding:56px 16px 20px;display:flex;flex-direction:column;gap:16px}
+.screen::before{content:"";position:absolute;top:16px;left:50%;width:88px;height:24px;margin-left:-44px;border-radius:12px;background:var(--ink)}
+.sbar{display:flex;justify-content:space-between;align-items:baseline;font-size:15px;font-weight:500}
+.sbar span:last-child{font-family:var(--mono);font-size:12px;font-weight:400;color:var(--graphite)}
+.bal small{display:block;font-size:13px;color:var(--graphite)}
+.bal b{display:block;font-family:var(--mono);font-weight:400;font-size:28px;line-height:1.2;font-variant-numeric:tabular-nums}
+.cardart{aspect-ratio:1.586;width:100%;background:linear-gradient(160deg,#1B1D22,var(--ink) 60%);color:#fff;border-radius:16px;padding:16px 12px 4px 16px;display:flex;flex-direction:column;justify-content:space-between}
+.cardart .row{display:flex;justify-content:space-between;align-items:center;padding-right:4px}
+.cardart .logo{--fs:15px;color:#fff}
+.cardart .kind{font-family:var(--mono);font-size:11px;letter-spacing:.04em;color:var(--fog)}
+.cardart .pan{display:block;font-family:var(--mono);font-size:14px;letter-spacing:.12em;font-variant-numeric:tabular-nums}
 /* Official Visa Brand Mark (White on the ink card), unaltered. Height 48px so the visible wordmark is at least 23px (the official artboard has padding around the letters); width from its 295.2x144 viewBox. flex:none and max-width:none so it is never squeezed. Clear space is the official uncropped padding (about 0.5x the visible wordmark) plus the card padding. No filter, shadow, outline or recolouring. */
 .cardart .scheme{height:48px;width:auto;max-width:none;flex:none}
-.cardart .foot{display:flex;justify-content:space-between;align-items:flex-end}
-.cardart .holder{font-family:var(--mono);font-size:12px;letter-spacing:.04em;color:var(--fog);margin-top:8px;display:block}
-.ledger{background:#fff;border:1px solid var(--mist);margin:-56px 0 0 72px;padding:72px 24px 12px;position:relative}
-.ledger .cap{font-family:var(--mono);font-size:12px;letter-spacing:.04em;text-transform:uppercase;color:var(--graphite);display:flex;justify-content:space-between;padding-bottom:12px;border-bottom:1px solid var(--mist)}
-.ledger .tx{display:flex;justify-content:space-between;gap:16px;padding:14px 0;border-bottom:1px solid var(--mist);font-size:15px}
-.ledger .tx:last-of-type{border-bottom:0}
-.ledger .tx span:last-child{font-family:var(--mono);font-size:14px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.cardart .foot{display:flex;justify-content:space-between;align-items:flex-end;padding-bottom:8px}
+.cardart .foot>div{padding-bottom:4px}
+.cardart .holder{display:block;font-family:var(--mono);font-size:11px;letter-spacing:.04em;color:var(--fog);margin-top:4px}
+.ledger .cap{font-size:13px;color:var(--graphite);padding-bottom:8px;border-bottom:1px solid var(--mist)}
+.ledger .tx{display:flex;justify-content:space-between;gap:16px;padding:12px 0;border-bottom:1px solid var(--mist);font-size:14px}
+.ledger .tx:last-child{border-bottom:0;padding-bottom:0}
+.ledger .tx span:last-child{font-family:var(--mono);font-size:13px;font-variant-numeric:tabular-nums;white-space:nowrap}
 .ledger .tx .in{color:var(--pos)}
-.ledger .sample{font-size:12px;color:var(--graphite);padding:4px 0 8px}
+.cardstage .sample{font-size:12px;color:var(--graphite);margin:0}
 
 /* two-column section: the reference photo + copy split and its "heading left, text right" blocks */
 .vsplit{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:80px;align-items:center}
@@ -65,19 +65,6 @@
 .cnote a,.frows a:not(.tlink),.feat a,.faq a{color:var(--blue);text-decoration:underline;text-underline-offset:3px}
 .cnote.after{margin-top:40px}
 
-/* intro split: the two headline figures (virtual card, adding funds) stand where the reference layout has a photograph.
-   The panel runs the full height of the copy beside it and centres the pair, closed top (Ink) and bottom (Mist) like the
-   ruled list opposite, so two figures read as a set rather than a list with a row missing. */
-.cintro .vsplit{align-items:stretch}
-.figpanel{background:var(--paper);padding:40px}
-.cfig{display:flex;flex-direction:column;justify-content:center}
-.cfig .grid{display:flex;flex-direction:column}
-.cfig .grid>div:last-child{border-bottom:1px solid var(--mist)}
-.cfig .grid>div{display:grid;grid-template-columns:minmax(0,180px) minmax(0,1fr);gap:8px 24px;align-items:baseline;padding:24px 0;border-top:1px solid var(--mist)}
-.cfig .grid>div:first-child{border-top-color:var(--ink)}
-.cfig b{grid-row:span 2;font-weight:300;font-size:clamp(40px,5vw,56px);letter-spacing:-.03em;line-height:1;font-variant-numeric:tabular-nums}
-.cfig .l{font-weight:500;font-size:16px}
-.cfig .n{font-size:15px;color:var(--graphite)}
 .ruled{list-style:none;margin:8px 0 0;padding:0;width:100%}
 .ruled li{padding:16px 0;border-top:1px solid var(--mist);font-size:16px;font-weight:500}
 .ruled li:last-child{border-bottom:1px solid var(--mist)}
@@ -91,19 +78,13 @@
 .frows .tlink{margin-top:12px;display:flex;width:max-content}
 .feats.trio{margin-top:0}
 
-/* fees: one group per table */
+/* pricing (/cards/fees): what is charged, one group per row, no figures */
 .feebody{padding-top:96px}
 .fhead{margin-bottom:64px}
 .fees{display:flex;flex-direction:column;gap:56px}
 .fgroup{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:80px;border-top:1px solid var(--ink);padding-top:28px}
 .fgroup h3{font-size:clamp(22px,2.2vw,28px);font-weight:300;letter-spacing:-.02em}
-.fgroup .gnote{margin-top:12px;font-size:15px;color:var(--graphite);max-width:26em}
-.ftable{width:100%;border-collapse:collapse}
-.ftable th,.ftable td{padding:16px 0;border-bottom:1px solid var(--mist);text-align:left;vertical-align:baseline}
-.ftable thead th{padding-top:0;padding-bottom:12px;font-family:var(--mono);font-weight:400;font-size:12px;letter-spacing:.04em;text-transform:uppercase;color:var(--graphite)}
-.ftable tbody th{font-weight:400;font-size:16px;color:var(--ink);padding-right:24px}
-.ftable td,.ftable thead th:last-child{text-align:right;white-space:nowrap}
-.ftable td{font-family:var(--mono);font-size:16px;font-variant-numeric:tabular-nums}
+.fgroup p{font-size:16px;color:var(--slate);max-width:34em;margin:0}
 .fnote{margin-top:40px}
 .blocked{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:0 32px;width:100%}
 .blocked li{padding:14px 0;border-bottom:1px solid var(--mist);font-size:16px}
@@ -133,12 +114,7 @@
   .frows>div{padding:32px 0;gap:12px}
 }
 @media (max-width:560px){
-  .cardart{padding:20px}
-  .cardart .pan{font-size:15px}
-  .ledger{margin:-48px 0 0 24px;padding:60px 16px 8px}
-  .hand,.figpanel{padding:24px}
-  .cfig .grid>div{grid-template-columns:1fr}
-  .cfig b{grid-row:auto}
+  .hand{padding:24px}
   .acts .btn{width:100%}
   .cnav .wrap{gap:20px}
 }

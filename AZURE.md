@@ -8,7 +8,7 @@ the live site. Nothing here deploys by itself.
   - `POST /api/save`, `/api/load`, `/api/upload`, `/api/admin`: same routes, JSON and error shapes as `api/*.js`, so the existing
     browser code (`admin.js`) works unchanged. The `/register` enquiry form (`register.js`) posts to `/api/save` once, on Send.
   - `POST /api/intake`: server-side CRM intake proxy (see below).
-  - Static site at `/`, `/platform`, `/contact`, `/register`, `/terms`, `/privacy`, `/registrations`, `/cards`, `/cards/fees`, `/cards/how-it-works`, `/cards/faq`, `/cards/apply`, `/cards/portal` plus css, js and `assets/`. The cards pages are flat files (`cards*.html`); the CRM links live in `cards-config.js` and the fee figures in `cards-fees-data.js` (edit, then `npm run build-cards` in `azure/`).
+  - Static site at `/`, `/platform`, `/contact`, `/register`, `/terms`, `/privacy`, `/registrations`, `/cards`, `/cards/fees`, `/cards/how-it-works`, `/cards/faq`, `/cards/apply`, `/cards/portal` plus css, js and `assets/`. The cards pages are flat files (`cards*.html`); the CRM links live in `cards-config.js` (edit, then `npm run build-cards` in `azure/`). Card prices are not published on the site: `/cards/fees` explains how the card is priced; the figures are given on a call and in the card portal.
     Clean URLs as in `vercel.json` (`/register.html`, `/platform.html` and trailing slashes 308 to the clean URL; the retired `/team` 308s to `/`). `/api/*` is reserved for the functions.
   - `register-phone.js` (repo root, copied to `azure/public`) holds the phone rules; the API loads the same file
     (`src/lib/phone.js`), so the browser and the server agree on what a valid number is.
