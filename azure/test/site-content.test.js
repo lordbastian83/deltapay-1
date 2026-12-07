@@ -275,6 +275,7 @@ test('client copy rules: no banned phrases on the public pages or in site.js', (
   for (const f of PAGES) {
     const m = read(f).match(BANNED);
     assert.equal(m, null, `${f}: "${m && m[0]}"`);
+    assert.doesNotMatch(read(f), /coming soon|lorem/i, f + ' reads as unfinished');
     assert.match(read(f), /<html lang="en-GB">/, f);
   }
   const js = read('site.js').replace(/var START_URL = '[^']+';/, '');
