@@ -39,13 +39,16 @@ test('/register serves the form (200, no redirect); /register.html and /register
   assert.equal(S.serve('register', 'GET', repo, { host: 'www.delta-bridge.io', url: 'https://www.delta-bridge.io/register' }).headers.Location, 'https://delta-bridge.io/register');
 });
 
-test('vercel.json serves /register as a clean URL and redirects nothing but www and the retired /team', () => {
+test('vercel.json serves /register as a clean URL and redirects nothing but www and the retired /team and /cards/fees', () => {
   const v = JSON.parse(read('vercel.json'));
   assert.equal(v.cleanUrls, true);
   assert.equal(v.trailingSlash, false);
   const team = (v.redirects || []).filter((r) => r.source === '/team');
   assert.deepEqual(team, [{ source: '/team', destination: '/', permanent: true }]);
-  for (const r of (v.redirects || []).filter((x) => x.source !== '/team')) {
+  const RETIRED = ['/team', '/cards/fees', '/cards-fees'];
+  assert.deepEqual((v.redirects || []).filter((r) => /fees/.test(r.source)), [
+    { source: '/cards/fees', destination: '/cards', permanent: true }, { source: '/cards-fees', destination: '/cards', permanent: true }]);
+  for (const r of (v.redirects || []).filter((x) => !RETIRED.includes(x.source))) {
     assert.doesNotMatch(r.source + ' ' + r.destination, /register/);
     assert.ok(r.has && r.has.some((h) => h.type === 'host' && h.value === 'www.delta-bridge.io'), r.source);
   }
@@ -114,15 +117,15 @@ test('/register has its own minimal header: wordmark home and WhatsApp, no site 
   assert.match(head, /Rather talk first\?<\/span> <a href="https:\/\/wa\.me\/447851304190" target="_blank" rel="noopener">WhatsApp \+44 7851 304190<\/a>/);
   assert.doesNotMatch(html, /class="nav-links"|class="menu-btn"|class="nav-cta"|<header class="nav"|>Speak to us<\/a>|>Get started<|>Book a call<\/a>/);
   assert.ok(html.includes('<footer><div class="wrap">'), 'the ink footer stays');
-  for (const f of [...PAGES, 'cards.html', 'cards-fees.html', 'cards-how-it-works.html', 'cards-faq.html', 'cards-apply.html', 'cards-portal.html']) {
+  for (const f of [...PAGES, 'cards.html', 'cards-how-it-works.html', 'cards-faq.html', 'cards-apply.html', 'cards-portal.html']) {
     const p = read(f);
     assert.match(p, /<nav class="nav-links" id="menu" aria-label="Main">/, f);
     assert.match(p, /<a href="\/cards"[^>]*>Cards<\/a>/, f);
     assert.match(p, /class="menu-btn"/, f);
   }
-  // the cards generator only renders the six cards pages, so it never puts the nav back into register.html
+  // the cards generator only renders the five cards pages, so it never puts the nav back into register.html
   const B = require('../scripts/build-cards');
-  assert.deepEqual(B.PAGES, ['cards.html', 'cards-fees.html', 'cards-how-it-works.html', 'cards-faq.html', 'cards-apply.html', 'cards-portal.html']);
+  assert.deepEqual(B.PAGES, ['cards.html', 'cards-how-it-works.html', 'cards-faq.html', 'cards-apply.html', 'cards-portal.html']);
   assert.equal(B.render('register.html', html), html);
 });
 
@@ -295,7 +298,7 @@ test('the team page is retired: /team 308s home, nothing links to it, no "Meet t
     assert.equal(r.status, 308, p);
     assert.equal(r.headers.Location, p === 'team/' ? '/team' : '/', p);
   }
-  for (const f of [...PAGES, 'register.html', 'cards.html', 'cards-fees.html', 'cards-how-it-works.html', 'cards-faq.html', 'cards-apply.html', 'cards-portal.html', 'sitemap.xml', 'site.js']) {
+  for (const f of [...PAGES, 'register.html', 'cards.html', 'cards-how-it-works.html', 'cards-faq.html', 'cards-apply.html', 'cards-portal.html', 'sitemap.xml', 'site.js']) {
     assert.doesNotMatch(read(f), /href="\/team|#team|\/team<|meet the team/i, f);
   }
   for (const f of ['assets/manager.jpg', 'assets/p4.jpg']) assert.ok(!fs.existsSync(path.join(repo, f)), f + ' was only used by the team page');

@@ -8,6 +8,16 @@
       "permanent": true
     },
     {
+      "source": "/cards/fees",
+      "destination": "/cards",
+      "permanent": true
+    },
+    {
+      "source": "/cards-fees",
+      "destination": "/cards",
+      "permanent": true
+    },
+    {
       "source": "/:path*",
       "has": [{ "type": "host", "value": "www.delta-bridge.io" }],
       "destination": "https://delta-bridge.io/:path*",
@@ -15,10 +25,6 @@
     }
   ],
   "rewrites": [
-    {
-      "source": "/cards/fees",
-      "destination": "/cards-fees.html"
-    },
     {
       "source": "/cards/how-it-works",
       "destination": "/cards-how-it-works.html"

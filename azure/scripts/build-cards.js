@@ -1,5 +1,5 @@
 // Fills the generated parts of the cards pages from cards-config.js in the repo root:
-//   the CRM buttons on /cards/apply and /cards/portal (elements with data-crm="apply|portal").
+//   every CRM link on the cards pages (elements with data-crm="apply|portal": the "Order a card" CTAs and the portal button).
 // Card prices are not published on the site (Seb, 7 Dec 2026): the fee schedule lives in the CRM and is shown in the card portal.
 // Run `npm run build-cards` after editing cards-config.js. The test suite runs render() and fails if a committed page differs.
 const fs = require('fs');
@@ -9,16 +9,13 @@ const root = path.resolve(__dirname, '..', '..');
 const CONFIG = require(path.join(root, 'cards-config.js'));
 
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-const PAGES = ['cards.html', 'cards-fees.html', 'cards-how-it-works.html', 'cards-faq.html', 'cards-apply.html', 'cards-portal.html'];
+const PAGES = ['cards.html', 'cards-how-it-works.html', 'cards-faq.html', 'cards-apply.html', 'cards-portal.html'];
 
 function render(name, html) {
   const urls = { apply: CONFIG.APPLY_URL, portal: CONFIG.PORTAL_URL };
-  // A live CRM link (not the programme-off button, which carries data-cta and links to the discovery call).
-  let out = html.replace(/(<a (?![^>]*data-cta=)[^>]*data-crm="(apply|portal)"[^>]*\shref=")[^"]*(")/g, (m, a, which, z) => a + esc(urls[which]) + z);
-  // While the card programme is off the CRM buttons are "Book a call" links that keep the CRM link in data-href
-  // (azure/src/lib/card-programme.js turns them back into the CRM links at request time when the flag is on).
-  out = out.replace(/(<(?:span|a) [^>]*data-crm="(apply|portal)"[^>]*data-href=")[^"]*(")/g, (m, a, which, z) => a + esc(urls[which]) + z);
-  return out;
+  // Each CRM link's href, wherever it sits in the tag. (azure/src/lib/card-programme.js swaps these for Book a call only
+  // when the site's CARD_PROGRAMME_ENABLED__DELTAPAY is set to false.)
+  return html.replace(/<a [^>]*\bdata-crm="(apply|portal)"[^>]*>/g, (tag, which) => tag.replace(/\shref="[^"]*"/, ' href="' + esc(urls[which]) + '"'));
 }
 
 function main(check) {
