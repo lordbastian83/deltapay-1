@@ -36,7 +36,7 @@ shows an error rather than pretending it went through.
 
 ## Before pointing a real domain at this
 - Remove `<meta name="robots" content="noindex, nofollow">` from the pages when you want search engines in.
-- Replace the stand-in portraits (home page avatar strip) and photos.
+- Replace the stock photos.
 - Replace the sample EUR and GBP rates in `site.js` with a live feed.
 - Replace the `/terms` and `/privacy` stub copy.
 - Have the compliance and footer wording checked.

@@ -1,7 +1,7 @@
-/* Delta Bridge cards pages (/cards, /cards/fees, /cards/how-it-works, /cards/faq, /cards/apply, /cards/portal).
+/* Delta Bridge cards pages (/cards, /cards/how-it-works, /cards/faq, /cards/apply, /cards/portal).
    Loads after styles.css and uses its :root tokens only: no second palette.
    Layout mirrors the reference card product site section by section (hero with the order action and a card, an intro split,
-   feature rows, an order block, grouped fee tables, a closing band); the skin is the Delta Bridge pack:
+   feature rows, an order block, a closing band); the skin is the Delta Bridge pack:
    - heroes on Paper with an Ink headline and one upright highlight phrase (.hl): Delta Blue on Paper or white,
      --tint on Ink; never italic;
    - the primary action is .btn.accent (Delta Blue); secondaries are .btn.line on light, .btn.line-w on Ink or blue;
