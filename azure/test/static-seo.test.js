@@ -7,7 +7,7 @@ const S = require('../src/lib/static');
 
 const repo = path.resolve(__dirname, '..', '..');
 const g = (p, opts) => S.serve(p, 'GET', repo, opts);
-const PUBLIC = { '': 'index', platform: 'platform', team: 'team', contact: 'contact', register: 'register', terms: 'terms', privacy: 'privacy' };
+const PUBLIC = { '': 'index', platform: 'platform', contact: 'contact', register: 'register', terms: 'terms', privacy: 'privacy' };
 
 test('new root files are served with the right content types', () => {
   const want = {
@@ -42,10 +42,10 @@ test('other root file types and paths stay blocked', () => {
   assert.equal(g('nope.png').status, 404);
 });
 
-test('sitemap lists the seven public pages, /register included; robots points at it and blocks /registrations and /api', () => {
+test('sitemap lists the six public pages, /register included; robots points at it and blocks /registrations and /api', () => {
   const sm = g('sitemap.xml').buffer.toString();
   const locs = [...sm.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]);
-  assert.deepEqual(locs, ['https://delta-bridge.io/', 'https://delta-bridge.io/platform', 'https://delta-bridge.io/team', 'https://delta-bridge.io/contact', 'https://delta-bridge.io/register', 'https://delta-bridge.io/terms', 'https://delta-bridge.io/privacy']);
+  assert.deepEqual(locs, ['https://delta-bridge.io/', 'https://delta-bridge.io/platform', 'https://delta-bridge.io/contact', 'https://delta-bridge.io/register', 'https://delta-bridge.io/terms', 'https://delta-bridge.io/privacy']);
   for (const loc of locs) assert.equal(g(loc.replace('https://delta-bridge.io/', '')).status, 200, loc);
   assert.doesNotMatch(sm, /registrations|admin|\/api/);
   const rb = g('robots.txt').buffer.toString();
@@ -106,8 +106,8 @@ test('www.delta-bridge.io 301s to the same path and query on the bare domain', (
     assert.equal(r.buffer.length, 0);
   });
   // No request URL available: falls back to the route path.
-  assert.equal(g('team', { host: 'www.delta-bridge.io' }).headers.Location, 'https://delta-bridge.io/team');
-  assert.equal(S.serve('team', 'HEAD', repo, { host: 'www.delta-bridge.io' }).status, 301);
+  assert.equal(g('contact', { host: 'www.delta-bridge.io' }).headers.Location, 'https://delta-bridge.io/contact');
+  assert.equal(S.serve('contact', 'HEAD', repo, { host: 'www.delta-bridge.io' }).status, 301);
 });
 
 test('other hosts are not redirected and clean URLs behave as before', () => {
@@ -116,7 +116,7 @@ test('other hosts are not redirected and clean URLs behave as before', () => {
     assert.equal(g('platform', o).status, 200, String(host));
     assert.equal(g('', o).status, 200, String(host));
     assert.deepEqual([g('platform.html', o).status, g('platform.html', o).headers.Location], [308, '/platform']);
-    assert.deepEqual([g('team/', o).status, g('team/', o).headers.Location], [308, '/team']);
+    assert.deepEqual([g('contact/', o).status, g('contact/', o).headers.Location], [308, '/contact']);
     assert.deepEqual([g('admin', o).status, g('admin', o).headers.Location], [308, '/registrations']);
     assert.equal(g('registrations', o).status, 200);
   }
@@ -144,7 +144,7 @@ test('adapter passes the request URL and Host header through to the static handl
   const { wrap } = require('../src/lib/adapter');
   const h = wrap(async (req) => S.serve(req.params.rest, req.method, repo, { host: req.headers.host, url: req.url }));
   const call = (host, url, rest) => h({ method: 'GET', url, params: { rest }, headers: new Headers({ Host: host }) });
-  const r = await call('www.delta-bridge.io', 'https://www.delta-bridge.io/team?x=1', 'team');
-  assert.deepEqual([r.status, r.headers.Location], [301, 'https://delta-bridge.io/team?x=1']);
-  assert.equal((await call('app-deltabridge-www-uk.azurewebsites.net', 'https://app-deltabridge-www-uk.azurewebsites.net/team', 'team')).status, 200);
+  const r = await call('www.delta-bridge.io', 'https://www.delta-bridge.io/contact?x=1', 'contact');
+  assert.deepEqual([r.status, r.headers.Location], [301, 'https://delta-bridge.io/contact?x=1']);
+  assert.equal((await call('app-deltabridge-www-uk.azurewebsites.net', 'https://app-deltabridge-www-uk.azurewebsites.net/contact', 'contact')).status, 200);
 });

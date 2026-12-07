@@ -88,7 +88,7 @@ test('static handler: clean URLs, redirects, api reserved, no traversal', () => 
 
 test('static handler serves the real site pages from the repo root', () => {
   const root = path.resolve(__dirname, '..', '..');
-  for (const p of ['', 'platform', 'team', 'contact', 'register', 'terms', 'privacy', 'registrations', 'styles.css', 'site.js', 'register.css', 'register.js', 'register-phone.js', 'admin.js', 'favicon.svg', 'assets/hero.jpg']) {
+  for (const p of ['', 'platform', 'contact', 'register', 'terms', 'privacy', 'registrations', 'styles.css', 'site.js', 'register.css', 'register.js', 'register-phone.js', 'admin.js', 'favicon.svg', 'assets/hero.jpg']) {
     assert.equal(S.serve(p, 'GET', root).status, 200, p);
   }
 });

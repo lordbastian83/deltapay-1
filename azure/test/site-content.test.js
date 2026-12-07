@@ -8,7 +8,7 @@ const S = require('../src/lib/static');
 const repo = path.resolve(__dirname, '..', '..');
 const read = (f) => fs.readFileSync(path.join(repo, f), 'utf8');
 const START = 'https://delta.vaultmoney.io/brand/deltabridge/portal/start.html';
-const PAGES = ['index.html', 'platform.html', 'team.html', 'contact.html', 'terms.html', 'privacy.html'];
+const PAGES = ['index.html', 'platform.html', 'contact.html', 'terms.html', 'privacy.html'];
 const WA = 'https://wa.me/447851304190', MAIL = 'mailto:support@delta-bridge.io', TEL = 'tel:+442045786203', CAL = 'https://calendly.com/delta-bridge/15-min-discovery-call';
 const anchors = (html) => [...html.matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a>/g)].map((m) => ({ attrs: m[1], text: m[2].replace(/<[^>]+>/g, '').trim() }));
 const BANNED = /Delta Pay|crypto|not a bank|regulated partners|white[ -]label|cross-border|Vault ?Money|instant|guarantee|\bregulated\b|account manager/i;
@@ -39,11 +39,16 @@ test('/register serves the form (200, no redirect); /register.html and /register
   assert.equal(S.serve('register', 'GET', repo, { host: 'www.delta-bridge.io', url: 'https://www.delta-bridge.io/register' }).headers.Location, 'https://delta-bridge.io/register');
 });
 
-test('vercel.json serves /register as a clean URL and redirects nothing but www', () => {
+test('vercel.json serves /register as a clean URL and redirects nothing but www and the retired /team and /cards/fees', () => {
   const v = JSON.parse(read('vercel.json'));
   assert.equal(v.cleanUrls, true);
   assert.equal(v.trailingSlash, false);
-  for (const r of v.redirects || []) {
+  const team = (v.redirects || []).filter((r) => r.source === '/team');
+  assert.deepEqual(team, [{ source: '/team', destination: '/', permanent: true }]);
+  const RETIRED = ['/team', '/cards/fees', '/cards-fees'];
+  assert.deepEqual((v.redirects || []).filter((r) => /fees/.test(r.source)), [
+    { source: '/cards/fees', destination: '/cards', permanent: true }, { source: '/cards-fees', destination: '/cards', permanent: true }]);
+  for (const r of (v.redirects || []).filter((x) => !RETIRED.includes(x.source))) {
     assert.doesNotMatch(r.source + ' ' + r.destination, /register/);
     assert.ok(r.has && r.has.some((h) => h.type === 'host' && h.value === 'www.delta-bridge.io'), r.source);
   }
@@ -112,15 +117,15 @@ test('/register has its own minimal header: wordmark home and WhatsApp, no site 
   assert.match(head, /Rather talk first\?<\/span> <a href="https:\/\/wa\.me\/447851304190" target="_blank" rel="noopener">WhatsApp \+44 7851 304190<\/a>/);
   assert.doesNotMatch(html, /class="nav-links"|class="menu-btn"|class="nav-cta"|<header class="nav"|>Speak to us<\/a>|>Get started<|>Book a call<\/a>/);
   assert.ok(html.includes('<footer><div class="wrap">'), 'the ink footer stays');
-  for (const f of [...PAGES, 'cards.html', 'cards-fees.html', 'cards-how-it-works.html', 'cards-faq.html', 'cards-apply.html', 'cards-portal.html']) {
+  for (const f of [...PAGES, 'cards.html', 'cards-how-it-works.html', 'cards-faq.html', 'cards-apply.html', 'cards-portal.html']) {
     const p = read(f);
     assert.match(p, /<nav class="nav-links" id="menu" aria-label="Main">/, f);
     assert.match(p, /<a href="\/cards"[^>]*>Cards<\/a>/, f);
     assert.match(p, /class="menu-btn"/, f);
   }
-  // the cards generator only renders the six cards pages, so it never puts the nav back into register.html
+  // the cards generator only renders the five cards pages, so it never puts the nav back into register.html
   const B = require('../scripts/build-cards');
-  assert.deepEqual(B.PAGES, ['cards.html', 'cards-fees.html', 'cards-how-it-works.html', 'cards-faq.html', 'cards-apply.html', 'cards-portal.html']);
+  assert.deepEqual(B.PAGES, ['cards.html', 'cards-how-it-works.html', 'cards-faq.html', 'cards-apply.html', 'cards-portal.html']);
   assert.equal(B.render('register.html', html), html);
 });
 
@@ -273,6 +278,7 @@ test('client copy rules: no banned phrases on the public pages or in site.js', (
   for (const f of PAGES) {
     const m = read(f).match(BANNED);
     assert.equal(m, null, `${f}: "${m && m[0]}"`);
+    assert.doesNotMatch(read(f), /coming soon|lorem/i, f + ' reads as unfinished');
     assert.match(read(f), /<html lang="en-GB">/, f);
   }
   const js = read('site.js').replace(/var START_URL = '[^']+';/, '');
@@ -285,11 +291,26 @@ test('/registrations no longer mentions Vercel', () => {
   assert.match(read('admin.js'), /Enter the admin key\./);
 });
 
-test('team page description, og and twitter text say a named contact handles each payment; no "account manager" in any site file', () => {
-  const team = read('team.html');
-  for (const re of [/<meta name="description" content="([^"]*)"/, /<meta property="og:description" content="([^"]*)"/, /<meta name="twitter:description" content="([^"]*)"/]) {
-    assert.match(team.match(re)[1], /a named contact handles each payment with you\.$/);
+test('the team page is retired: /team 308s home, nothing links to it, no "Meet the team"; no "account manager" in any site file', () => {
+  assert.ok(!fs.existsSync(path.join(repo, 'team.html')));
+  for (const p of ['team', 'team.html', 'team/']) {
+    const r = S.serve(p, 'GET', repo);
+    assert.equal(r.status, 308, p);
+    assert.equal(r.headers.Location, p === 'team/' ? '/team' : '/', p);
   }
+  for (const f of [...PAGES, 'register.html', 'cards.html', 'cards-how-it-works.html', 'cards-faq.html', 'cards-apply.html', 'cards-portal.html', 'sitemap.xml', 'site.js']) {
+    assert.doesNotMatch(read(f), /href="\/team|#team|\/team<|meet the team/i, f);
+  }
+  for (const f of ['assets/manager.jpg', 'assets/p4.jpg']) assert.ok(!fs.existsSync(path.join(repo, f)), f + ' was only used by the team page');
+  // the stand-in team photo and the p1-p3 avatar strips are gone (Seb, 7 Dec 2026): no file, no reference, no styles
+  for (const f of ['assets/team.jpg', 'assets/p1.jpg', 'assets/p2.jpg', 'assets/p3.jpg']) assert.ok(!fs.existsSync(path.join(repo, f)), f + ' is retired');
+  for (const f of [...PAGES, 'register.html', 'cards.html', 'cards-how-it-works.html', 'cards-faq.html', 'cards-apply.html', 'cards-portal.html', 'styles.css', 'cards.css', 'site.js']) {
+    assert.doesNotMatch(read(f), /team\.jpg|\/assets\/p[1-4]\.jpg|class="(people|avatars)"|\.(people|avatars)\b/, f);
+  }
+  const home = read('index.html');
+  assert.ok(home.includes('<p class="reply">A person replies within 15 minutes. <a href="https://calendly.com/delta-bridge/15-min-discovery-call" target="_blank" rel="noopener">Book a call</a></p>'), 'hero reply line');
+  assert.ok(home.includes('<p class="reply">A person replies within 15 minutes.</p>'), 'closing band reply line');
+  assert.ok(home.includes('<img src="/assets/skyline.jpg" alt="A city skyline at sunrise" loading="lazy"><div><h3>Software and services</h3>'));
   const files = [...PAGES, 'register.html', 'register.js', 'register-phone.js', 'admin.html', 'admin.js', 'sitemap.xml', 'README.md', 'AZURE.md'];
   for (const f of files) assert.doesNotMatch(read(f), /account[ -]manager/i, f);
 });

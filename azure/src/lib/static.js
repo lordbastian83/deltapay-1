@@ -5,13 +5,13 @@ const fs = require('fs');
 const path = require('path');
 const programme = require('./card-programme');
 
-const PAGES = new Set(['index', 'platform', 'team', 'contact', 'register', 'terms', 'privacy', 'registrations']);
+const PAGES = new Set(['index', 'platform', 'contact', 'register', 'terms', 'privacy', 'registrations']);
 // The Functions host reserves /admin, so the team page (admin.html) is served at /registrations; /admin and /admin.html redirect there.
 const FILE_FOR = { registrations: 'admin.html' };
-// The cards pages live under /cards. They are flat files in the repo root (cards.html, cards-fees.html ...) so prepare-static copies
+// The cards pages live under /cards. They are flat files in the repo root (cards.html, cards-faq.html ...) so prepare-static copies
 // them with the rest, and the nested clean URLs map onto them here (and in vercel.json rewrites for the Vercel fallback).
 const CARDS = {
-  'cards': 'cards.html', 'cards/fees': 'cards-fees.html', 'cards/how-it-works': 'cards-how-it-works.html', 'cards/faq': 'cards-faq.html',
+  'cards': 'cards.html', 'cards/how-it-works': 'cards-how-it-works.html', 'cards/faq': 'cards-faq.html',
   'cards/apply': 'cards-apply.html', 'cards/portal': 'cards-portal.html',
 };
 const CARDS_FILE = Object.fromEntries(Object.entries(CARDS).map(([url, file]) => [file, '/' + url]));
@@ -54,8 +54,10 @@ function serve(rawPath, method, root = staticRoot(), opts = {}) {
   if (p.endsWith('/')) return redirect('/' + p.replace(/\/+$/, ''));
   if (p === 'index' || p === 'index.html') return redirect('/');
   if (p === 'admin' || p === 'admin.html' || p === 'registrations.html') return redirect('/registrations');
+  if (p === 'team' || p === 'team.html') return redirect('/');                       // the team page is retired (same 308 in vercel.json)
+  if (/^cards(\/|-)fees(\.html)?$/.test(p)) return redirect('/cards');                 // the pricing page is retired (same 308 in vercel.json)
   if (p.endsWith('.html') && PAGES.has(p.slice(0, -5))) return redirect('/' + p.slice(0, -5));
-  if (CARDS_FILE[p]) return redirect(CARDS_FILE[p]);                               // /cards-fees.html -> /cards/fees
+  if (CARDS_FILE[p]) return redirect(CARDS_FILE[p]);                               // /cards-faq.html -> /cards/faq
   if (p.startsWith('cards/') && p.endsWith('.html') && CARDS[p.slice(0, -5)]) return redirect('/' + p.slice(0, -5));
 
   let file;
@@ -71,9 +73,9 @@ function serve(rawPath, method, root = staticRoot(), opts = {}) {
   const ext = path.extname(full).toLowerCase();
   const html = ext === '.html';
   let body = method === 'HEAD' ? Buffer.alloc(0) : fs.readFileSync(full);
-  // Cards pages are committed with the card CTAs as "Coming soon". When CARD_PROGRAMME_ENABLED__DELTAPAY is on,
-  // the real links are restored here, per request, so an app-setting change needs no rebuild (see card-programme.js).
-  if (body.length && CARDS_FILE[file] && programme.enabled(opts.env || process.env)) body = Buffer.from(programme.render(body.toString('utf8'), true));
+  // Cards pages are committed with the card CTAs as "Order a card". Only when CARD_PROGRAMME_ENABLED__DELTAPAY is set to
+  // false/0/off/no do they become "Book a call" here, per request, so an app-setting change needs no rebuild (see card-programme.js).
+  if (body.length && CARDS_FILE[file] && !programme.enabled(opts.env || process.env)) body = Buffer.from(programme.render(body.toString('utf8'), false));
   return {
     status: 200,
     buffer: body,
