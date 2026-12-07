@@ -5,7 +5,7 @@ const fs = require('fs');
 const path = require('path');
 const programme = require('./card-programme');
 
-const PAGES = new Set(['index', 'platform', 'team', 'contact', 'register', 'terms', 'privacy', 'registrations']);
+const PAGES = new Set(['index', 'platform', 'contact', 'register', 'terms', 'privacy', 'registrations']);
 // The Functions host reserves /admin, so the team page (admin.html) is served at /registrations; /admin and /admin.html redirect there.
 const FILE_FOR = { registrations: 'admin.html' };
 // The cards pages live under /cards. They are flat files in the repo root (cards.html, cards-fees.html ...) so prepare-static copies
@@ -54,6 +54,7 @@ function serve(rawPath, method, root = staticRoot(), opts = {}) {
   if (p.endsWith('/')) return redirect('/' + p.replace(/\/+$/, ''));
   if (p === 'index' || p === 'index.html') return redirect('/');
   if (p === 'admin' || p === 'admin.html' || p === 'registrations.html') return redirect('/registrations');
+  if (p === 'team' || p === 'team.html') return redirect('/');                       // the team page is retired (same 308 in vercel.json)
   if (p.endsWith('.html') && PAGES.has(p.slice(0, -5))) return redirect('/' + p.slice(0, -5));
   if (CARDS_FILE[p]) return redirect(CARDS_FILE[p]);                               // /cards-fees.html -> /cards/fees
   if (p.startsWith('cards/') && p.endsWith('.html') && CARDS[p.slice(0, -5)]) return redirect('/' + p.slice(0, -5));

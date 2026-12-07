@@ -8,7 +8,7 @@ const S = require('../src/lib/static');
 const repo = path.resolve(__dirname, '..', '..');
 const read = (f) => fs.readFileSync(path.join(repo, f), 'utf8');
 const START = 'https://delta.vaultmoney.io/brand/deltabridge/portal/start.html';
-const PAGES = ['index.html', 'platform.html', 'team.html', 'contact.html', 'terms.html', 'privacy.html'];
+const PAGES = ['index.html', 'platform.html', 'contact.html', 'terms.html', 'privacy.html'];
 const WA = 'https://wa.me/447851304190', MAIL = 'mailto:support@delta-bridge.io', TEL = 'tel:+442045786203', CAL = 'https://calendly.com/delta-bridge/15-min-discovery-call';
 const anchors = (html) => [...html.matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a>/g)].map((m) => ({ attrs: m[1], text: m[2].replace(/<[^>]+>/g, '').trim() }));
 const BANNED = /Delta Pay|crypto|not a bank|regulated partners|white[ -]label|cross-border|Vault ?Money|instant|guarantee|\bregulated\b|account manager/i;
@@ -39,11 +39,13 @@ test('/register serves the form (200, no redirect); /register.html and /register
   assert.equal(S.serve('register', 'GET', repo, { host: 'www.delta-bridge.io', url: 'https://www.delta-bridge.io/register' }).headers.Location, 'https://delta-bridge.io/register');
 });
 
-test('vercel.json serves /register as a clean URL and redirects nothing but www', () => {
+test('vercel.json serves /register as a clean URL and redirects nothing but www and the retired /team', () => {
   const v = JSON.parse(read('vercel.json'));
   assert.equal(v.cleanUrls, true);
   assert.equal(v.trailingSlash, false);
-  for (const r of v.redirects || []) {
+  const team = (v.redirects || []).filter((r) => r.source === '/team');
+  assert.deepEqual(team, [{ source: '/team', destination: '/', permanent: true }]);
+  for (const r of (v.redirects || []).filter((x) => x.source !== '/team')) {
     assert.doesNotMatch(r.source + ' ' + r.destination, /register/);
     assert.ok(r.has && r.has.some((h) => h.type === 'host' && h.value === 'www.delta-bridge.io'), r.source);
   }
@@ -285,11 +287,17 @@ test('/registrations no longer mentions Vercel', () => {
   assert.match(read('admin.js'), /Enter the admin key\./);
 });
 
-test('team page description, og and twitter text say a named contact handles each payment; no "account manager" in any site file', () => {
-  const team = read('team.html');
-  for (const re of [/<meta name="description" content="([^"]*)"/, /<meta property="og:description" content="([^"]*)"/, /<meta name="twitter:description" content="([^"]*)"/]) {
-    assert.match(team.match(re)[1], /a named contact handles each payment with you\.$/);
+test('the team page is retired: /team 308s home, nothing links to it, no "Meet the team"; no "account manager" in any site file', () => {
+  assert.ok(!fs.existsSync(path.join(repo, 'team.html')));
+  for (const p of ['team', 'team.html', 'team/']) {
+    const r = S.serve(p, 'GET', repo);
+    assert.equal(r.status, 308, p);
+    assert.equal(r.headers.Location, p === 'team/' ? '/team' : '/', p);
   }
+  for (const f of [...PAGES, 'register.html', 'cards.html', 'cards-fees.html', 'cards-how-it-works.html', 'cards-faq.html', 'cards-apply.html', 'cards-portal.html', 'sitemap.xml', 'site.js']) {
+    assert.doesNotMatch(read(f), /href="\/team|#team|\/team<|meet the team/i, f);
+  }
+  for (const f of ['assets/manager.jpg', 'assets/p4.jpg']) assert.ok(!fs.existsSync(path.join(repo, f)), f + ' was only used by the team page');
   const files = [...PAGES, 'register.html', 'register.js', 'register-phone.js', 'admin.html', 'admin.js', 'sitemap.xml', 'README.md', 'AZURE.md'];
   for (const f of files) assert.doesNotMatch(read(f), /account[ -]manager/i, f);
 });

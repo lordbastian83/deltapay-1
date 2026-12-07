@@ -3,7 +3,7 @@
 Static site (no build step) plus a small registration backend, deployed on Vercel.
 
 ## Pages
-- `/` `/platform` `/team` `/contact` — marketing site
+- `/` `/platform` `/contact` — marketing site (the old `/team` page is retired and 308s to `/`)
 - `/terms` `/privacy` — stub pages until the final copy is supplied
 - `/register` — the short enquiry form (name, email, mobile, company, country, needs, volume, a message). It feeds the
   CRM through `/api/save` with `submit: true` (on Azure, see AZURE.md). Every "Open an account / Get started / Get a
@@ -36,7 +36,7 @@ shows an error rather than pretending it went through.
 
 ## Before pointing a real domain at this
 - Remove `<meta name="robots" content="noindex, nofollow">` from the pages when you want search engines in.
-- Replace the stand-in team portraits and photos.
+- Replace the stand-in portraits (home page avatar strip) and photos.
 - Replace the sample EUR and GBP rates in `site.js` with a live feed.
 - Replace the `/terms` and `/privacy` stub copy.
 - Have the compliance and footer wording checked.
