@@ -302,6 +302,15 @@ test('the team page is retired: /team 308s home, nothing links to it, no "Meet t
     assert.doesNotMatch(read(f), /href="\/team|#team|\/team<|meet the team/i, f);
   }
   for (const f of ['assets/manager.jpg', 'assets/p4.jpg']) assert.ok(!fs.existsSync(path.join(repo, f)), f + ' was only used by the team page');
+  // the stand-in team photo and the p1-p3 avatar strips are gone (Seb, 7 Dec 2026): no file, no reference, no styles
+  for (const f of ['assets/team.jpg', 'assets/p1.jpg', 'assets/p2.jpg', 'assets/p3.jpg']) assert.ok(!fs.existsSync(path.join(repo, f)), f + ' is retired');
+  for (const f of [...PAGES, 'register.html', 'cards.html', 'cards-how-it-works.html', 'cards-faq.html', 'cards-apply.html', 'cards-portal.html', 'styles.css', 'cards.css', 'site.js']) {
+    assert.doesNotMatch(read(f), /team\.jpg|\/assets\/p[1-4]\.jpg|class="(people|avatars)"|\.(people|avatars)\b/, f);
+  }
+  const home = read('index.html');
+  assert.ok(home.includes('<p class="reply">A person replies within 15 minutes. <a href="https://calendly.com/delta-bridge/15-min-discovery-call" target="_blank" rel="noopener">Book a call</a></p>'), 'hero reply line');
+  assert.ok(home.includes('<p class="reply">A person replies within 15 minutes.</p>'), 'closing band reply line');
+  assert.ok(home.includes('<img src="/assets/skyline.jpg" alt="A city skyline at sunrise" loading="lazy"><div><h3>Software and services</h3>'));
   const files = [...PAGES, 'register.html', 'register.js', 'register-phone.js', 'admin.html', 'admin.js', 'sitemap.xml', 'README.md', 'AZURE.md'];
   for (const f of files) assert.doesNotMatch(read(f), /account[ -]manager/i, f);
 });

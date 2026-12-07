@@ -67,10 +67,7 @@ section{padding:112px 0}
 .hero{padding:88px 0 96px}
 .hero .wrap{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);gap:60px;align-items:center}
 .hero-copy{display:flex;flex-direction:column;gap:28px;align-items:flex-start}
-.people{display:flex;align-items:center;gap:14px;margin-top:8px}
-.avatars{display:flex}.avatars img{width:44px;height:44px;border-radius:50%;object-fit:cover;border:3px solid var(--paper);margin-left:-10px}.avatars img:first-child{margin-left:0}
-.bluebg .avatars img{border-color:var(--blue);width:36px;height:36px}
-.people strong{display:block;font-weight:500;font-size:15px}.people span{font-size:13px;color:var(--graphite)}.bluebg .people span{color:#fff;font-size:14px}
+.reply{font-size:14px;color:var(--graphite);margin:0}.reply a{color:var(--ink);text-decoration:underline;text-underline-offset:3px}.bluebg .reply{color:#fff}
 .hero-visual{position:relative;padding-left:110px}
 .hero-visual>img{width:100%;aspect-ratio:43/56;object-fit:cover}
 .quote-card{position:absolute;left:0;top:36%;width:320px;background:#fff;box-shadow:var(--shadow)}
@@ -374,7 +371,6 @@ h1{font-size:clamp(40px,5.4vw,68px)}
 /* hero on ink */
 .hero.dark{padding:64px 0 0}
 .hero .wrap.under{display:block}
-.hero.dark .avatars img{border-color:var(--ink)}.hero.dark .people span{color:var(--fog)}
 .hero-visual>img{aspect-ratio:4/5}
 .quote-card,.paid-chip{color:var(--ink)}.quote-card .eyebrow{color:var(--graphite)}
 .ratebar{display:flex;align-items:center;gap:40px;flex-wrap:wrap;border-top:1px solid var(--blue);margin-top:64px;padding:18px 0}
