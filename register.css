@@ -150,6 +150,8 @@ legend.rg-l{margin-bottom:8px}
 /* problems */
 .rg-banner{border:1px solid rgba(180,35,24,.35);background:#FDF3F2;padding:16px;font-size:15px;color:var(--rg-text);line-height:1.5;margin-bottom:24px}
 .rg-banner:focus{outline:0}
+/* a note, not a problem: the details are saved, the team gets them at Send */
+.rg-banner.calm{border-color:var(--rg-line);background:var(--rg-bg);color:var(--rg-soft)}
 .rg-banner ul{margin:8px 0 0;padding-left:20px;color:var(--rg-soft)}
 .rg-banner button{border:0;background:none;padding:0;color:inherit;font:inherit;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
 

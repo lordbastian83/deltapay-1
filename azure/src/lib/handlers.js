@@ -20,14 +20,17 @@ function plainRefusal(d) {
   return fields.length ? C.send(400, { error: 'plain_text_required', fields, message: IC.PLAIN_MESSAGE, status: 'draft' }) : null;
 }
 
-// Sends a submitted record to the CRM and remembers the outcome on the record (not for dry runs).
+// Sends a record to the CRM and remembers the outcome on the record (not for dry runs). A partial record (Continue)
+// keeps its outcome in rec.partialIntake, a completing Send in rec.intake: only rec.intake.ok marks a lead as delivered.
 async function deliver(rec, req, deps) {
   const dryRun = isDryRun(req, deps);
   const res = await intake.forward(rec, { env: deps.env, headers: req.headers, fetchImpl: deps.fetch, dryRun });
   if (!dryRun) {
-    rec.intake = { ok: res.ok, status: res.upstream || res.http, at: new Date().toISOString() };
-    if (res.ok && res.body.duplicate) rec.intake.duplicate = true;
-    if (!res.ok) rec.intake.error = res.body.error;
+    const o = { ok: res.ok, status: res.upstream || res.http, at: new Date().toISOString() };
+    if (res.ok && res.body.duplicate) o.duplicate = true;
+    if (res.ok && res.body.updated) o.updated = true;
+    if (!res.ok) o.error = res.body.error;
+    if (rec.partial === true) rec.partialIntake = o; else rec.intake = o;
     await deps.storage.writeJson(C.recPath(rec.id), rec).catch(() => console.error('could not store intake status'));
   }
   return res;
@@ -35,12 +38,14 @@ async function deliver(rec, req, deps) {
 
 // /register's Continue: { id?, data: step 1 answers, step: 1, partial: true }. Stores the contact details as a partial
 // lead in the website's own record (registrations/<id>, status 'draft', partial true) so the team sees it at
-// /registrations, and NEVER calls the CRM: the CRM intake is insert-only and a later call with the same WebsiteLeads id
-// would be ignored as a duplicate, losing the step 2 answers. The final Send completes this same record.
-// Only the step 1 fields are taken; anything else in data is ignored and earlier answers on the record are kept.
-// Bad contact details: 400 { error, fields } and nothing is stored or changed. Calling it again with the id updates the
-// same record (Continue twice, Back and Continue, a reload).
-async function savePartial(b, deps) {
+// /registrations, then forwards that contact to the CRM with partial: true and the WebsiteLeads id line. The CRM upserts
+// on that id, so the final Send (same record, same id) completes the same CRM lead instead of making a second one.
+// Only the step 1 fields are taken, as plain text; anything else in data is ignored and earlier answers are kept.
+// Bad contact details: 400 { error, fields }, nothing is stored or changed and the CRM is not called. Calling it again
+// with the id updates the same record (Continue twice, Back and Continue, a reload) and the same CRM lead.
+// The visitor never loses the lead to a CRM problem: the record is stored first and the answer is 200 either way, with
+// intake { ok, status, error? } telling the page whether the CRM has it yet. Send delivers it again.
+async function savePartial(b, req, deps) {
   const d = intake.contactOf(b.data); // plain text: what is checked is what is stored
   const bad = intake.checkContact(d);
   if (bad) return C.send(400, { error: bad.error, fields: bad.fields, status: 'draft' });
@@ -59,8 +64,12 @@ async function savePartial(b, deps) {
   // A send that never reached the CRM goes back to draft while the visitor edits step 1; Send delivers it again.
   rec.status = 'draft'; delete rec.submittedAt;
   rec.step = 1; rec.partial = true; rec.partialAt = now; rec.updatedAt = now;
-  await deps.storage.writeJson(C.recPath(rec.id), rec);
-  return C.send(200, { ok: true, id: rec.id, reference: rec.reference, status: rec.status, partial: true });
+  await deps.storage.writeJson(C.recPath(rec.id), rec); // stored first: a CRM failure never loses the contact
+  const out = { ok: true, id: rec.id, reference: rec.reference, status: rec.status, partial: true };
+  const r = await deliver(rec, req, deps);
+  out.intake = Object.assign({ ok: r.ok, status: r.http }, r.ok ? {} : { error: r.body.error });
+  if (r.ok && r.body.dryRun) out.intake.dryRun = true;
+  return C.send(200, out);
 }
 
 async function save(req, deps) {
@@ -72,7 +81,7 @@ async function save(req, deps) {
     const submit = b.submit === true;
     const refused = b.data && plainRefusal(b.data);
     if (refused) return refused;
-    if (b.partial === true && !submit) return await savePartial(b, deps);
+    if (b.partial === true && !submit) return await savePartial(b, req, deps);
     let id = b.id, rec = null;
     if (id) {
       if (!C.ID_RE.test(id)) return C.send(400, { error: 'bad_id' });
@@ -227,9 +236,9 @@ async function admin(req, deps) {
   }
 }
 
-// POST /api/intake { id }  Sends a stored, submitted registration to the CRM (retry-safe: the CRM dedupes on the
-// WebsiteLeads id). With X-Vault-Dry-Run and the admin key the CRM only validates, and the registration need not be
-// submitted.
+// POST /api/intake { id }  Sends a stored, submitted registration to the CRM (retry-safe: the CRM upserts on the
+// WebsiteLeads id, so a retry updates the same lead). With X-Vault-Dry-Run and the admin key the CRM only validates,
+// and the registration need not be submitted.
 async function intakeRoute(req, deps) {
   if (notPost(req)) return notPost(req);
   if (!intake.keyOk(deps.env)) return C.send(503, { error: 'intake_not_configured' });

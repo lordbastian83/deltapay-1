@@ -1,8 +1,9 @@
 // /register: a two-step lead form.
-//   Step 1 (you): Continue saves ONLY the contact details to /api/save as a partial lead (stored by the website, nothing
-//   goes to the CRM yet), so a person can follow up if the visitor stops there.
-//   Step 2 (the business): Send completes that same record (same id) with submit: true, and the API forwards ONE lead to
-//   the CRM. Nothing else calls the network: no saves on load, typing, toggling or leaving a field.
+//   Step 1 (you): Continue saves ONLY the contact details to /api/save as a partial lead. The API stores it and passes
+//   it straight to the CRM (partial: true), so a person can follow up if the visitor stops there. If the CRM does not
+//   take it yet, the page still moves on to step 2 with a calm note: the contact is stored and Send passes it on.
+//   Step 2 (the business): Send completes that same record (same id) with submit: true, and the API updates the SAME CRM
+//   lead (same WebsiteLeads id). Nothing else calls the network: no saves on load, typing, toggling or leaving a field.
 // Answers are kept in localStorage on this device with the record id, so a reload loses nothing and updates the same
 // record; they are cleared after a successful send. Phone rules live in register-phone.js (window.DBPhone), shared with the API.
 (function (root, factory) {
@@ -16,6 +17,7 @@
   var WA = 'https://wa.me/447851304190';
   var HELP = 'We could not send your details just now. Your answers are still here: try again, or email support@delta-bridge.io or message us on WhatsApp +44 7851 304190.';
   var SAVE_HELP = 'We could not save your details just now. Try again, or message us on WhatsApp +44 7851 304190.';
+  var LATER = 'Your details are saved. They have not reached our team yet, so we will pass them on when you press Send. Carry on below.';
   var BUSY = 'Too many tries in a short time. Wait a minute and try again, or message us on WhatsApp +44 7851 304190.';
   var MSG = { name: 'Enter your name', email: 'Enter a full email address, for example name@company.com', company: 'Enter your company name',
     phoneEmpty: 'Enter your mobile number, for example 07700 900123',
@@ -73,11 +75,13 @@
     return { kind: 'failed' };
   }
 
-  // What a Continue (partial save) answer means: { kind: 'saved', id, reference } on a stored draft, else as outcome().
-  // A 409 means that id was already sent (an old tab): start a fresh record, like a 404.
+  // What a Continue (partial save) answer means: { kind: 'saved', id, reference, forwarded } on a stored draft, else as
+  // outcome(). forwarded is true only when the CRM took the contact (intake.ok true); a stored draft the CRM did not take
+  // is still 'saved' (the visitor goes on to step 2 and Send retries). A 409 means that id was already sent (an old
+  // tab): start a fresh record, like a 404.
   function contactOutcome(status, j) {
     j = j || {};
-    if (status === 200 && ID_RE.test(j.id || '') && j.status === 'draft') return { kind: 'saved', id: j.id, reference: j.reference || '' };
+    if (status === 200 && ID_RE.test(j.id || '') && j.status === 'draft') return { kind: 'saved', id: j.id, reference: j.reference || '', forwarded: !!(j.intake && j.intake.ok === true) };
     if (status === 409 && j.error === 'already_submitted') return { kind: 'gone' };
     var o = outcome(status, j);
     return o.kind === 'sent' ? { kind: 'failed' } : o;
@@ -200,7 +204,8 @@
       var d = read(), e = validateContact(d);
       tick('name', !!d.name && !e.name); tick('email', !!d.email && !e.email); tick('phone', !!trim(tel.value) && !e.phone);
     }
-    function showBanner(html) { banner.innerHTML = html; banner.hidden = !html; }
+    // Every new message is a problem (red) unless the caller marks it calm right after.
+    function showBanner(html) { banner.classList.remove('calm'); banner.innerHTML = html; banner.hidden = !html; }
     var esc = function (s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
     var helpBanner = function (text) { showBanner(esc(text).replace('WhatsApp +44 7851 304190', '<a href="' + WA + '" target="_blank" rel="noopener">WhatsApp +44 7851 304190</a>')); banner.focus(); };
     var ORDER = ['name', 'email', 'phone', 'company'];
@@ -288,7 +293,8 @@
     next.setAttribute('data-label', next.firstChild.nodeValue);
     send.setAttribute('data-label', send.firstChild.nodeValue);
 
-    // Continue: check step 1, save it as a partial lead, then show step 2. If the save fails, stay here.
+    // Continue: check step 1, save it as a partial lead (the API passes it to the CRM), then show step 2. If the save
+    // fails, stay here. If it is saved but the CRM did not take it yet, go on anyway with a calm note: Send retries.
     function onContinue() {
       if (fl.busy()) return;
       touched.phone = true;
@@ -299,7 +305,11 @@
       wait(next, true, 'Saving');
       fl.saveContact(d).then(function (o) {
         wait(next, false);
-        if (o.kind === 'saved') return show(2, true);
+        if (o.kind === 'saved') {
+          show(2, true);
+          if (!o.forwarded) { showBanner(esc(LATER)); banner.classList.add('calm'); }
+          return;
+        }
         if (o.kind === 'fields') return fieldErrors(o.fields, 'before you continue', o.plain);
         helpBanner(o.kind === 'busy' ? BUSY : SAVE_HELP);
       }).catch(function () { wait(next, false); helpBanner(SAVE_HELP); });
@@ -361,5 +371,5 @@
     show(saved.step === 2 && fl.id() && !Object.keys(validateContact(read())).length ? 2 : 1, false);
   }
 
-  return { validate: validate, validateContact: validateContact, contactOf: contactOf, outcome: outcome, contactOutcome: contactOutcome, flow: flow, start: start, KEY: KEY };
+  return { validate: validate, validateContact: validateContact, contactOf: contactOf, outcome: outcome, contactOutcome: contactOutcome, flow: flow, start: start, KEY: KEY, LATER: LATER };
 });

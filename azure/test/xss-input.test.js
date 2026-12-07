@@ -136,6 +136,7 @@ test('step 2: a company name with markup or a link is refused before anything ch
   const o = setup();
   const a = (await H.save(req({ data: STEP1, step: 1, partial: true }), o.deps)).json;
   const before = JSON.stringify(await o.storage.readJson(`registrations/${a.id}.json`));
+  const callsBefore = o.crm.calls.length; // Continue forwards the partial contact; the refused Sends add nothing
   for (const company of [XSS, 'Acme <Ltd>', 'acme.example://x', 'data:text/html,x']) {
     const r = await H.save(req({ id: a.id, data: { ...FULL, company }, step: 2, submit: true }), o.deps);
     assert.equal(r.status, 400, company);
@@ -145,7 +146,7 @@ test('step 2: a company name with markup or a link is refused before anything ch
   const r = await H.save(req({ id: a.id, data: { ...FULL, name: XSS, company: XSS }, submit: true }), o.deps);
   assert.deepEqual(r.json.fields, ['name', 'company']);
   assert.equal(JSON.stringify(await o.storage.readJson(`registrations/${a.id}.json`)), before, 'record unchanged');
-  assert.equal(o.crm.calls.length, 0);
+  assert.equal(o.crm.calls.length, callsBefore);
 });
 
 test('a call request keeps only a plain day and time', async () => {

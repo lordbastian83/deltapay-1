@@ -45,6 +45,42 @@ test('notes carry the WebsiteLeads id and website2 is empty', async () => {
   assert.equal(buildPayload(submitted({ data: { ...DATA, company: '' } })), null);
 });
 
+test('a partial record gives a contact-only body with partial: true; a complete one keeps the PR #6 rules', () => {
+  const contact = { ctype: 'company', name: 'Ana Ruiz', email: 'ana@harbourline.example', cc: 'GB', dial: '+44', phone: '7911 123456' };
+  const p = buildPayload({ id: ID, reference: 'DB-A1B2C3', partial: true, data: contact });
+  assert.deepEqual(p, { ctype: 'corporate', name: 'Ana Ruiz', email: 'ana@harbourline.example', phone: '+44 7911 123456',
+    notes: `Reference: DB-A1B2C3\nWebsiteLeads id: registrations/${ID}`, partial: true, website2: '' });
+  // no company invented, for a company or an individual; a company the visitor typed is passed on
+  assert.equal(buildPayload({ id: ID, partial: true, data: { ...contact, ctype: 'individual' } }).company, undefined);
+  assert.equal(buildPayload({ id: ID, partial: true, data: { ...contact, company: 'Harbourline' } }).company, 'Harbourline');
+  // step 2 answers left on a partial record stay out of it
+  const extra = buildPayload({ id: ID, partial: true, data: { ...DATA, message: 'hello' } });
+  for (const k of ['services', 'volume', 'country', 'website']) assert.equal(extra[k], undefined, k);
+  assert.doesNotMatch(extra.notes, /hello/);
+  // a partial still needs a name and a valid email
+  assert.equal(buildPayload({ id: ID, partial: true, data: { ...contact, name: '' } }), null);
+  assert.equal(buildPayload({ id: ID, partial: true, data: { ...contact, email: 'nope' } }), null);
+  // not partial: company required for a company, the name stands in for an individual, no partial flag
+  assert.equal(buildPayload({ id: ID, data: contact }), null);
+  assert.equal(buildPayload({ id: ID, data: { ...contact, ctype: 'individual' } }).company, 'Ana Ruiz');
+  assert.equal(buildPayload(submitted()).partial, undefined);
+});
+
+test('a partial forward without the contact details is refused before the CRM', async () => {
+  const crm = mockCrm();
+  const { forward } = require('../src/lib/intake');
+  const r = await forward({ id: ID, partial: true, data: { email: 'x' } }, { env: env(), fetchImpl: crm.fetch });
+  assert.deepEqual([r.ok, r.http, r.body.error], [false, 400, 'contact_required']);
+  assert.equal(crm.calls.length, 0);
+});
+
+test('an upsert answer (updated: true) is passed through and recorded', async () => {
+  const { deps, storage } = await setup(submitted(), mockCrm({ status: 200, json: { ok: true, updated: true } }));
+  const r = await H.intake(req({ id: ID }), deps);
+  assert.deepEqual(r.json, { ok: true, updated: true });
+  assert.equal((await storage.readJson(`registrations/${ID}.json`)).intake.updated, true);
+});
+
 const ADMIN = { authorization: 'Bearer admin-key-123456' };
 
 test('X-Vault-Dry-Run with the admin key is sent to the CRM as "1", and nothing is recorded', async () => {
