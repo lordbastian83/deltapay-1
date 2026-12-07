@@ -8,7 +8,7 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   return {
     currency: 'USD',
-    updated: '6 December 2026',
+    updated: '7 December 2026',
     // Percentage lines on spending have a floor, shown once under the table.
     percentFloor: '$0.05',
     groups: [
@@ -17,6 +17,7 @@
         note: 'One fee when the card is created. No monthly or yearly card fee.',
         rows: [
           { label: 'Virtual card', value: '$3' },
+          { label: 'Virtual card with identity check', value: '$4.50' },
           { label: 'Monthly card fee', value: 'None' },
         ],
       },
