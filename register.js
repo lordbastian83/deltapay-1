@@ -178,6 +178,28 @@
     // Local only: this never calls the server.
     function keep() { if (ready) store.set({ id: fl.id(), step: step, data: read() }); }
     fill(saved.data);
+    /* 7 Dec 2026 hotfix: the inline guard in register.html saves step 1 to sessionStorage before this script loads (and
+       recovers values an old native GET reload left in the address). Fill only what is still empty, so a saved record wins. */
+    var early = win.DBRegisterGuard && typeof win.DBRegisterGuard.session === 'function' ? win.DBRegisterGuard.session() : null;
+    if (early) {
+      ['name', 'email'].forEach(function (k) { var el = form.elements[k]; if (el && !trim(el.value) && typeof early[k] === 'string') el.value = early[k]; });
+      if (!trim(tel.value) && typeof early.phone === 'string') tel.value = early.phone;
+      if (!checked('ctype') && (early.ctype === 'individual' || early.ctype === 'company')) { var er = form.querySelector('input[name=ctype][value=' + early.ctype + ']'); if (er) er.checked = true; }
+      if (!(saved.data && saved.data.cc) && early.cc && Phone.country(early.cc)) setCc(early.cc);
+    }
+
+    /* 7 Dec 2026 hotfix: moved above applyType(). applyType() runs at start-up and calls showError('company', '') when
+       Individual is already chosen (picked before this script loaded, or restored). inputOf was declared below it, so that
+       threw "inputOf is not a function" and the form never started. */
+    // inline errors and ticks
+    var inputOf = function (field) { return field === 'phone' ? tel : form.elements[field]; };
+    function showError(field, msg) {
+      var input = inputOf(field), p = $('e-' + field);
+      if (!p || !input) return;
+      p.textContent = msg || ''; p.hidden = !msg;
+      if (msg) { input.setAttribute('aria-invalid', 'true'); tick(field, false); } else input.removeAttribute('aria-invalid');
+    }
+    function tick(field, on) { var w = inputOf(field) && inputOf(field).parentNode; if (w && w.classList.contains('rg-in')) w.classList.toggle('is-ok', !!on); }
 
     // Company or individual
     function applyType() {
@@ -191,15 +213,6 @@
     }
     applyType();
 
-    // inline errors and ticks
-    var inputOf = function (field) { return field === 'phone' ? tel : form.elements[field]; };
-    function showError(field, msg) {
-      var input = inputOf(field), p = $('e-' + field);
-      if (!p || !input) return;
-      p.textContent = msg || ''; p.hidden = !msg;
-      if (msg) { input.setAttribute('aria-invalid', 'true'); tick(field, false); } else input.removeAttribute('aria-invalid');
-    }
-    function tick(field, on) { var w = inputOf(field) && inputOf(field).parentNode; if (w && w.classList.contains('rg-in')) w.classList.toggle('is-ok', !!on); }
     function retick() {
       var d = read(), e = validateContact(d);
       tick('name', !!d.name && !e.name); tick('email', !!d.email && !e.email); tick('phone', !!trim(tel.value) && !e.phone);
@@ -369,6 +382,13 @@
     ready = true;
     retick();
     show(saved.step === 2 && fl.id() && !Object.keys(validateContact(read())).length ? 2 : 1, false);
+    /* 7 Dec 2026 hotfix: tell the inline guard the form is ready (Continue label back from "Loading"); a Continue pressed
+       before this script loaded was queued by the guard and runs now, once. */
+    if (win.DBRegisterGuard && typeof win.DBRegisterGuard.ready === 'function') {
+      var queued = typeof win.DBRegisterGuard.pending === 'function' && win.DBRegisterGuard.pending();
+      win.DBRegisterGuard.ready();
+      if (queued && step === 1) onContinue();
+    }
   }
 
   return { validate: validate, validateContact: validateContact, contactOf: contactOf, outcome: outcome, contactOutcome: contactOutcome, flow: flow, start: start, KEY: KEY, LATER: LATER };

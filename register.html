@@ -31,6 +31,8 @@
 <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@300;400;500&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/styles.css">
 <link rel="stylesheet" href="/register.css">
+<link rel="preload" href="/register-phone.js" as="script">
+<link rel="preload" href="/register.js" as="script">
 </head>
 <body class="regpage">
 <header class="rg-top"><div class="wrap">
@@ -62,7 +64,7 @@
 <div class="rg-bar" aria-hidden="true"><span></span><span></span></div>
 </div>
 
-<form id="reg" class="rg-form" novalidate>
+<form id="reg" class="rg-form" method="post" action="/register" novalidate onsubmit="return false">
 <div class="rg-banner" id="banner" role="alert" tabindex="-1" hidden></div>
 
 <div class="rg-step" id="step1">
@@ -158,6 +160,66 @@
 </div>
 </div>
 </form>
+<!-- 7 Dec 2026 hotfix: runs before the deferred register.js. A Continue pressed while register.js is still loading
+     used to submit the form natively (GET), reloading the page with the name, email and mobile in the address and the
+     fields empty. This inline guard (allowed by the page CSP) cancels that submit, saves step 1 to sessionStorage on
+     every input, restores it (and any values an old GET reload left in the address, which it then removes), and shows
+     "Loading" on Continue until register.js is ready. -->
+<script>
+(function () {
+  var form = document.getElementById('reg');
+  if (!form) return;
+  var SKEY = 'db_register_step1_session';
+  var next = document.getElementById('next');
+  var pending = false;
+  var ready = function () { return !!window.DB_REGISTER_READY; };
+  document.addEventListener('submit', function (e) { if (e.target !== form) return; e.preventDefault(); if (!ready()) { pending = true; saveSession(); } }, true);
+  function field(n) { return form.elements[n]; }
+  function snapshot() {
+    var c = form.querySelector('input[name=ctype]:checked');
+    return { ctype: c ? c.value : '', name: field('name') ? field('name').value : '', email: field('email') ? field('email').value : '',
+      cc: field('cc') ? field('cc').value : '', phone: field('phone') ? field('phone').value : '' };
+  }
+  function saveSession() { try { sessionStorage.setItem(SKEY, JSON.stringify(snapshot())); } catch (e) { /* private mode */ } }
+  form.addEventListener('input', saveSession, true);
+  form.addEventListener('change', saveSession, true);
+  // restore: sessionStorage first, then anything an earlier native GET submit left in the address
+  var saved = null;
+  try { saved = JSON.parse(sessionStorage.getItem(SKEY) || 'null'); } catch (e) { saved = null; }
+  var q = null;
+  try { q = new URLSearchParams(location.search); } catch (e) { q = null; }
+  var leaked = q && (q.has('name') || q.has('email') || q.has('phone'));
+  var src = saved || {};
+  if (leaked) { ['ctype', 'name', 'email', 'phone'].forEach(function (k) { if (!src[k] && q.get(k)) src[k] = q.get(k); }); }
+  ['name', 'email', 'phone'].forEach(function (k) { var el = field(k); if (el && !el.value && typeof src[k] === 'string' && src[k]) el.value = src[k]; });
+  if (src.ctype === 'individual' || src.ctype === 'company') { var r = form.querySelector('input[name=ctype][value=' + src.ctype + ']'); if (r) r.checked = true; }
+  if (src.cc && field('cc') && !saved) { /* country code list is built by register.js; it re-reads sessionStorage */ }
+  if (leaked) {
+    ['ctype', 'name', 'email', 'phone', 'company', 'regCountry', 'message', 'website2'].forEach(function (k) { q.delete(k); });
+    var qs = q.toString();
+    try { history.replaceState(history.state, '', location.pathname + (qs ? '?' + qs : '') + location.hash); } catch (e) { /* old browser */ }
+    saveSession();
+  }
+  function label(btn, text) { if (btn && btn.firstChild && btn.firstChild.nodeType === 3) btn.firstChild.nodeValue = text; }
+  var orig = next && next.firstChild && next.firstChild.nodeType === 3 ? next.firstChild.nodeValue : 'Continue';
+  if (!ready()) { if (next) next.setAttribute('aria-busy', 'true'); label(next, 'Loading\u2026'); }
+  form.addEventListener('click', function (e) {
+    var b = e.target && e.target.closest ? e.target.closest('#next') : null;
+    if (!b || ready()) return;
+    e.preventDefault();
+    pending = true; saveSession();
+  }, true);
+  window.DBRegisterGuard = {
+    pending: function () { var p = pending; pending = false; return p; },
+    session: function () { try { return JSON.parse(sessionStorage.getItem(SKEY) || 'null'); } catch (e) { return null; } },
+    ready: function () {
+      window.DB_REGISTER_READY = true;
+      if (next) next.removeAttribute('aria-busy');
+      label(next, orig);
+    }
+  };
+})();
+</script>
 
 <div class="rg-done" id="done" hidden>
 <h2 id="done-h" tabindex="-1">Thanks. We have your details.</h2>
